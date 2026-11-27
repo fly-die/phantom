@@ -1,0 +1,47 @@
+/* Encode: source picture next to the spectrogram of its sound */
+
+.compare {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-6);
+}
+
+@media (max-width: 64rem) {
+  .compare {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.plot {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-2);
+}
+
+.plot__frame {
+  position: relative;
+  grid-column: 2;
+}
+
+.plot__frame:only-child {
+  grid-column: 1 / -1;
+}
+
+.picture {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 2 / 1;
+  border: var(--rule) solid var(--color-rule-strong);
+  background: var(--color-surface);
+}
+
+.encode-status {
+  margin: 0;
+  min-height: 1.5em;
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}

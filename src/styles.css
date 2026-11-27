@@ -427,3 +427,7 @@ a:hover {
   letter-spacing: 0;
   text-transform: none;
 }
+
+.range__input:disabled {
+  opacity: 0.4;
+}
