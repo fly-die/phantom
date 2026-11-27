@@ -1,3 +1,4 @@
+import { inject } from '@vercel/analytics';
 import './tokens/index.css';
 import './styles.css';
 import { mountDecode } from './decode/view';
@@ -15,3 +16,6 @@ const shell = mountShell(root, settings);
 mountEncode(shell.encode);
 const decode = mountDecode(shell.decode);
 shell.onView((view) => decode.setVisible(view === 'decode'));
+
+// Cookie-free page views. Only reports on the deployed site, never during development.
+inject({ mode: import.meta.env.PROD ? 'production' : 'development', debug: false });
