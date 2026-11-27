@@ -180,15 +180,17 @@ a:hover {
   padding: var(--space-6) 0 var(--space-6) var(--space-8);
 }
 
+/* On a phone the result and the play button come first, the controls follow. */
 @media (max-width: 56rem) {
   .rail {
     max-width: none;
     padding-right: 0;
     border-right: 0;
-    border-bottom: var(--rule) solid var(--color-rule);
+    border-top: var(--rule) solid var(--color-rule);
   }
 
   .stage {
+    order: -1;
     padding-left: 0;
   }
 }
