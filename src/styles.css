@@ -400,3 +400,30 @@ a:hover {
 [hidden] {
   display: none !important;
 }
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* A label styled as a button, for file inputs. Shows focus from the hidden input. */
+.file-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.visually-hidden:focus-visible + .file-button {
+  outline: 2px solid var(--color-signal);
+  outline-offset: 2px;
+}
+
+.meta--plain {
+  letter-spacing: 0;
+  text-transform: none;
+}

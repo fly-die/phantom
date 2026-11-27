@@ -25,6 +25,32 @@ export function mountDecode(host: HTMLElement): { setVisible: (visible: boolean)
   const stats = el('span', { class: 'status__stats' });
   const toggle = el('button', { class: 'button button--signal', type: 'button' }, ['Start listening']);
 
+  const fileInput = el('input', { type: 'file', accept: 'audio/*,.wav,.mp3,.m4a,.flac,.ogg', class: 'visually-hidden', id: 'decode-file' });
+  const fileButton = el('label', { class: 'button button--secondary file-button', for: 'decode-file' }, ['Choose audio file']);
+  const fileName = el('p', { class: 'meta' }, ['WAV, MP3, M4A, FLAC or OGG']);
+  const microphoneFields = el('div', { class: 'rail__section' });
+  const fileFields = el('div', { class: 'rail__section' }, [fileInput, fileButton, fileName]);
+  let input: 'microphone' | 'file' = 'microphone';
+  let file: File | null = null;
+  const inputControl = segmented(
+    'Input',
+    [
+      { value: 'microphone', label: 'Microphone' },
+      { value: 'file', label: 'Audio file' },
+    ],
+    input,
+    (value) => {
+      input = value;
+      microphoneFields.hidden = value !== 'microphone';
+      fileFields.hidden = value !== 'file';
+      if (engine.running) {
+        engine.stop();
+        setLive(false, 'Stopped');
+      }
+      updateToggle();
+    },
+  );
+  fileFields.hidden = true;
   const devices = el('select', { class: 'field__input', id: 'decode-device' }, [el('option', { value: '' }, ['Default microphone'])]);
   const fftChoices = [1024, 2048, 4096, 8192].map((size) => ({ value: String(size), label: String(size) }));
   const resolution = el('p', { class: 'meta' });
@@ -84,11 +110,13 @@ export function mountDecode(host: HTMLElement): { setVisible: (visible: boolean)
     },
   );
 
+  microphoneFields.append(
+    el('label', { class: 'field' }, [el('span', { class: 'field__label' }, ['Microphone']), devices]),
+    el('p', { class: 'note' }, ['Echo cancellation, noise suppression and automatic gain are off. They would erase the image.']),
+  );
+
   const rail = el('div', { class: 'rail' }, [
-    railSection('A', 'Input', [
-      el('label', { class: 'field' }, [el('span', { class: 'field__label' }, ['Microphone']), devices]),
-      el('p', { class: 'note' }, ['Echo cancellation, noise suppression and automatic gain are off. They would erase the image.']),
-    ]),
+    railSection('A', 'Input', [inputControl.element, microphoneFields, fileFields]),
     railSection('B', 'FFT size', [fftControl.element, resolution]),
     railSection('C', 'Display', [floorControl.element, ceilingControl.element, scaleControl.element, colormapControl.element]),
   ]);
@@ -160,16 +188,50 @@ export function mountDecode(host: HTMLElement): { setVisible: (visible: boolean)
     if (!frameRequest) frameRequest = requestAnimationFrame(render);
   };
 
+  const updateToggle = (): void => {
+    const live = engine.running;
+    toggle.textContent = live ? 'Stop' : input === 'microphone' ? 'Start listening' : 'Play file';
+    toggle.classList.toggle('button--signal', !live);
+    toggle.disabled = !live && input === 'file' && !file;
+  };
+
   const setLive = (live: boolean, text: string): void => {
     dot.dataset.live = String(live);
     label.textContent = text;
-    toggle.textContent = live ? 'Stop' : 'Start listening';
-    toggle.classList.toggle('button--signal', !live);
     message.hidden = live;
     if (!live) stats.textContent = '';
+    updateToggle();
   };
 
+  const playFile = async (): Promise<void> => {
+    if (!file) return;
+    try {
+      toggle.disabled = true;
+      await engine.useFile(file, () => setLive(false, 'Done'));
+      configure();
+      setLive(true, 'Playing');
+      schedule();
+    } catch {
+      setLive(false, 'Unreadable');
+      message.hidden = false;
+      message.textContent = 'This file could not be decoded. Try a WAV or MP3.';
+    }
+  };
+
+  fileInput.addEventListener('change', () => {
+    file = fileInput.files?.[0] ?? null;
+    fileName.textContent = file ? file.name : 'WAV, MP3, M4A, FLAC or OGG';
+    fileName.classList.toggle('meta--plain', Boolean(file));
+    if (engine.running) engine.stop();
+    setLive(false, file ? 'Ready' : 'Idle');
+    if (file) void playFile();
+  });
+
   const start = async (): Promise<void> => {
+    if (input === 'file') {
+      await playFile();
+      return;
+    }
     try {
       toggle.disabled = true;
       await engine.useMicrophone(devices.value || undefined);
@@ -185,7 +247,7 @@ export function mountDecode(host: HTMLElement): { setVisible: (visible: boolean)
           ? 'Microphone access was blocked. Allow it in the address bar and try again.'
           : 'Could not open a microphone.';
     } finally {
-      toggle.disabled = false;
+      updateToggle();
     }
   };
 

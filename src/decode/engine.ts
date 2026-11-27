@@ -125,7 +125,9 @@ export class DecodeEngine {
     source.buffer = audio;
     source.connect(context.destination);
     source.onended = () => {
-      if (this.playback === source) onEnded();
+      if (this.playback !== source) return;
+      this.stop();
+      onEnded();
     };
     this.playback = source;
     this.input = source;
