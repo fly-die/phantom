@@ -126,3 +126,8 @@
   border-left: var(--rule) solid var(--color-signal);
   pointer-events: none;
 }
+
+.picture--drawable {
+  cursor: crosshair;
+  touch-action: none;
+}

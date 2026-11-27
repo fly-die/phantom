@@ -4,14 +4,15 @@ import type { Layout, Picture } from '../dsp/picture';
 import { formatHz, type AxisScale, type FrequencyRange } from '../dsp/scale';
 import { encodeWav } from '../dsp/wav';
 import { download, el, railSection, range, segmented } from '../ui/dom';
+import { Drawing, type Tool } from './draw';
 import { paintPicture } from './paint';
 import { Player } from './player';
 import { DEFAULT_PREPROCESS, preprocess, type Preprocess } from './preprocess';
-import { drawImage, drawText, pictureFromCanvas, SOURCE_HEIGHT, SOURCE_WIDTH, sourceCanvas } from './source';
+import { clearToPaper, drawImage, drawText, pictureFromCanvas, SOURCE_HEIGHT, SOURCE_WIDTH, sourceCanvas } from './source';
 import { Superseded, Synth } from './synth';
 import type { Method, SynthResult } from './synth-types';
 
-type Source = 'text' | 'image';
+type Source = 'text' | 'image' | 'draw';
 
 const SAMPLE_RATE = 44_100;
 
@@ -72,11 +73,43 @@ export function mountEncode(host: HTMLElement): void {
     imageName,
   ]);
   let image: ImageBitmap | null = null;
+  const drawing = new Drawing();
+  const undo = el('button', { class: 'button button--secondary', type: 'button' }, ['Undo']);
+  const clear = el('button', { class: 'button button--secondary', type: 'button' }, ['Clear']);
+  const toolControl = segmented<Tool>(
+    'Tool',
+    [
+      { value: 'brush', label: 'Brush' },
+      { value: 'eraser', label: 'Eraser' },
+    ],
+    drawing.tool,
+    (value) => {
+      drawing.tool = value;
+    },
+  );
+  const brushSize = range({
+    label: 'Size',
+    min: 2,
+    max: 48,
+    step: 1,
+    value: drawing.size,
+    format: (value) => `${value} px`,
+    onInput: (value) => {
+      drawing.size = value;
+    },
+  });
+  const drawFields = el('div', { class: 'rail__section' }, [
+    toolControl.element,
+    brushSize.element,
+    el('div', { class: 'button-row' }, [undo, clear]),
+    el('p', { class: 'meta' }, ['Draw on the source picture']),
+  ]);
   const sourceControl = segmented<Source>(
     'Source',
     [
       { value: 'image', label: 'Image' },
       { value: 'text', label: 'Text' },
+      { value: 'draw', label: 'Draw' },
     ],
     state.source,
     (value) => {
@@ -215,7 +248,7 @@ export function mountEncode(host: HTMLElement): void {
   iterations.element.hidden = state.method !== 'griffin-lim';
 
   const rail = el('div', { class: 'rail' }, [
-    railSection('A', 'Source', [sourceControl.element, textFields, imageFields]),
+    railSection('A', 'Source', [sourceControl.element, textFields, imageFields, drawFields]),
     railSection('B', 'Preprocess', [
       contrast.element,
       gamma.element,
@@ -272,6 +305,9 @@ export function mountEncode(host: HTMLElement): void {
   const showSourceFields = (): void => {
     textFields.hidden = state.source !== 'text';
     imageFields.hidden = state.source !== 'image';
+    drawFields.hidden = state.source !== 'draw';
+    sourceView.classList.toggle('picture--drawable', state.source === 'draw');
+    undo.disabled = !drawing.canUndo;
   };
 
   let synthTimer = 0;
@@ -363,11 +399,33 @@ export function mountEncode(host: HTMLElement): void {
   const refreshSource = async (): Promise<void> => {
     showSourceFields();
     if (state.source === 'text') await drawText(source, state.text);
+    else if (state.source === 'draw') clearToPaper(source).drawImage(drawing.canvas, 0, 0);
     else if (image) drawImage(source, image);
     else await drawText(source, '');
     raw = pictureFromCanvas(source);
     refreshProcessed();
   };
+
+  let inkFrame = 0;
+  drawing.attach(
+    sourceView,
+    () => state.source === 'draw',
+    () => {
+      if (inkFrame) return;
+      inkFrame = requestAnimationFrame(() => {
+        inkFrame = 0;
+        void refreshSource();
+      });
+    },
+  );
+  undo.addEventListener('click', () => {
+    drawing.undo();
+    void refreshSource();
+  });
+  clear.addEventListener('click', () => {
+    drawing.clear();
+    void refreshSource();
+  });
 
   textInput.addEventListener('input', () => {
     state.text = textInput.value;
