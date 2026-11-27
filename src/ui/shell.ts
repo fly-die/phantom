@@ -1,4 +1,6 @@
+import type { Settings } from '../state/settings';
 import { el } from './dom';
+import { themeToggle } from './theme';
 
 export type View = 'encode' | 'decode';
 
@@ -14,8 +16,8 @@ function viewFromHash(): View {
   return location.hash === '#decode' ? 'decode' : 'encode';
 }
 
-/** Page frame: header with the way back to the portfolio, the two views, footer. */
-export function mountShell(root: HTMLElement): Shell {
+/** Page frame: header with the way back to the portfolio and the theme switch, the two views, footer. */
+export function mountShell(root: HTMLElement, settings: Settings): Shell {
   const encode = el('section', { class: 'view', id: 'encode', 'aria-label': 'Encode' });
   const decode = el('section', { class: 'view', id: 'decode', 'aria-label': 'Decode' });
   const tabs = {
@@ -25,6 +27,7 @@ export function mountShell(root: HTMLElement): Shell {
   const bar = el('div', { class: 'page__bar' }, [
     el('a', { class: 'page__home', href: 'https://flynndiener.ch' }, ['flynndiener.ch']),
     el('span', { class: 'page__meta' }, ['Image to sound to image']),
+    themeToggle(settings),
   ]);
 
   root.append(

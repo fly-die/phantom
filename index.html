@@ -7,6 +7,18 @@
     <meta name="theme-color" content="#ece7dc" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>phantom: image to sound to image</title>
+    <script>
+      // Sets the theme before the first paint, so a dark page never flashes light.
+      try {
+        var theme = JSON.parse(localStorage.getItem('phantom.settings.v1') || '{}').theme;
+        if (theme !== 'light' && theme !== 'dark') {
+          theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        }
+        document.documentElement.dataset.theme = theme;
+      } catch (error) {
+        // Storage is blocked. The app sets the theme once it starts.
+      }
+    </script>
   </head>
   <body>
     <div id="app"></div>
