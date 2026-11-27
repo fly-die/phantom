@@ -6,6 +6,7 @@ import { encodeWav } from '../dsp/wav';
 import { download, el, railSection, range, segmented } from '../ui/dom';
 import { Drawing, type Tool } from './draw';
 import { paintPicture } from './paint';
+import { drawQrCode, drawSketch } from './presets';
 import { Player } from './player';
 import { DEFAULT_PREPROCESS, preprocess, type Preprocess } from './preprocess';
 import { clearToPaper, drawImage, drawText, pictureFromCanvas, SOURCE_HEIGHT, SOURCE_WIDTH, sourceCanvas } from './source';
@@ -72,7 +73,7 @@ export function mountEncode(host: HTMLElement): void {
     el('label', { class: 'button button--secondary file-button', for: 'encode-image' }, ['Choose image']),
     imageName,
   ]);
-  let image: ImageBitmap | null = null;
+  let image: CanvasImageSource & { width: number; height: number } | null = null;
   const drawing = new Drawing();
   const undo = el('button', { class: 'button button--secondary', type: 'button' }, ['Undo']);
   const clear = el('button', { class: 'button button--secondary', type: 'button' }, ['Clear']);
@@ -247,6 +248,46 @@ export function mountEncode(host: HTMLElement): void {
   };
   iterations.element.hidden = state.method !== 'griffin-lim';
 
+  const preset = (numeral: string, title: string, detail: string, apply: () => void): HTMLButtonElement => {
+    const button = el('button', { class: 'preset', type: 'button' }, [
+      el('span', { class: 'preset__numeral', 'aria-hidden': 'true' }, [numeral]),
+      el('span', { class: 'preset__title' }, [title]),
+      el('span', { class: 'preset__detail' }, [detail]),
+    ]);
+    button.addEventListener('click', apply);
+    return button;
+  };
+  const presetRow = el('div', { class: 'presets' }, [
+    preset('01', 'Text: FLYNN', 'The demo. Reads through a phone speaker.', () => {
+      state.text = 'FLYNN';
+      textInput.value = 'FLYNN';
+      setSource('text');
+      applyPhonePreset();
+    }),
+    preset('02', 'QR code', 'Scans from the decoded picture.', () => {
+      const canvas = sourceCanvas();
+      drawQrCode(canvas, 'https://phantom.flynndiener.ch');
+      image = canvas;
+      imageName.textContent = 'QR code for phantom.flynndiener.ch';
+      imageName.classList.add('meta--plain');
+      // Square modules need a linear axis; a log axis squeezes the bottom rows.
+      setMapping({ min: 1000, max: 15_000, scale: 'linear' }, 10);
+      setThreshold(0.5);
+      setSource('image');
+    }),
+    preset('03', 'Line drawing', 'An original sketch you can draw over.', () => {
+      drawing.clear();
+      drawSketch(drawing.canvas);
+      setThreshold(0.5);
+      setSource('draw');
+    }),
+    preset('04', 'Your photo', 'Any image, softened to a few greys.', () => {
+      setSource('image');
+      setThreshold(null);
+      imageInput.click();
+    }),
+  ]);
+
   const rail = el('div', { class: 'rail' }, [
     railSection('A', 'Source', [sourceControl.element, textFields, imageFields, drawFields]),
     railSection('B', 'Preprocess', [
@@ -299,6 +340,7 @@ export function mountEncode(host: HTMLElement): void {
       el('div', { class: 'export' }, [exportWav, exportMeta]),
     ]),
     status,
+    el('section', { class: 'rail__section', 'aria-label': 'Presets' }, [el('h2', { class: 'rail__title' }, ['Presets']), presetRow]),
   ]);
   host.append(el('div', { class: 'workbench' }, [rail, stage]));
 
@@ -458,18 +500,34 @@ export function mountEncode(host: HTMLElement): void {
    * the band they can play is what survives the trip through the air.
    */
   const applyPhonePreset = (): void => {
-    state.range = { min: 1000, max: 12_000, scale: 'log' };
-    scaleControl.set('log');
-    state.duration = 8;
-    duration.set(8);
-    thresholdLevel = 0.5;
-    threshold.set(0.5);
-    thresholdOn.checked = true;
-    thresholdSlider.disabled = false;
-    state.preprocess.threshold = 0.5;
-    refreshMapping();
+    setMapping({ min: 1000, max: 12_000, scale: 'log' }, 8);
+    setThreshold(0.5);
     refreshProcessed();
   };
+
+  function setMapping(next: FrequencyRange, seconds: number): void {
+    state.range = { ...next };
+    scaleControl.set(next.scale);
+    state.duration = seconds;
+    duration.set(seconds);
+    refreshMapping();
+  }
+
+  function setThreshold(level: number | null): void {
+    thresholdOn.checked = level !== null;
+    thresholdSlider.disabled = level === null;
+    if (level !== null) {
+      thresholdLevel = level;
+      threshold.set(level);
+    }
+    state.preprocess.threshold = level;
+  }
+
+  function setSource(next: Source): void {
+    state.source = next;
+    sourceControl.set(next);
+    void refreshSource();
+  }
 
   refreshMapping();
   new MutationObserver(() => {
