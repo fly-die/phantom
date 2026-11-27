@@ -1,6 +1,7 @@
 import './view.css';
 import { readRgb } from '../tokens/read';
-import { el, railSection } from '../ui/dom';
+import { formatHz } from '../dsp/scale';
+import { el, railSection, range, segmented } from '../ui/dom';
 import { renderFrequencyAxis, renderTimeAxis } from './axis';
 import { DecodeEngine } from './engine';
 import { MAX_BINS, poolBins, Waterfall, type WaterfallLook } from './waterfall';
@@ -24,10 +25,72 @@ export function mountDecode(host: HTMLElement): { setVisible: (visible: boolean)
   const stats = el('span', { class: 'status__stats' });
   const toggle = el('button', { class: 'button button--signal', type: 'button' }, ['Start listening']);
 
+  const devices = el('select', { class: 'field__input', id: 'decode-device' }, [el('option', { value: '' }, ['Default microphone'])]);
+  const fftChoices = [1024, 2048, 4096, 8192].map((size) => ({ value: String(size), label: String(size) }));
+  const resolution = el('p', { class: 'meta' });
+  const fftControl = segmented('FFT size', fftChoices, String(DEFAULT_FFT), (value) => {
+    void engine.setFftSize(Number(value)).then(() => {
+      configure();
+      schedule();
+    });
+  });
+  const floorControl = range({
+    label: 'Floor',
+    min: -140,
+    max: -40,
+    step: 1,
+    value: look.floor,
+    format: (value) => `${value} dB`,
+    onInput: (value) => {
+      look.floor = Math.min(value, look.ceiling - 6);
+      schedule();
+    },
+  });
+  const ceilingControl = range({
+    label: 'Ceiling',
+    min: -60,
+    max: 0,
+    step: 1,
+    value: look.ceiling,
+    format: (value) => `${value} dB`,
+    onInput: (value) => {
+      look.ceiling = Math.max(value, look.floor + 6);
+      schedule();
+    },
+  });
+  const scaleControl = segmented(
+    'Frequency axis',
+    [
+      { value: 'log', label: 'Log' },
+      { value: 'linear', label: 'Linear' },
+    ],
+    look.scale,
+    (value) => {
+      look.scale = value;
+      if (waterfall) renderFrequencyAxis(frequencyAxis, waterfall.range(look.scale));
+      schedule();
+    },
+  );
+  const colormapControl = segmented(
+    'Colours',
+    [
+      { value: 'ink', label: 'Ink' },
+      { value: 'slate', label: 'Slate' },
+    ],
+    look.colormap,
+    (value) => {
+      look.colormap = value;
+      schedule();
+    },
+  );
+
   const rail = el('div', { class: 'rail' }, [
     railSection('A', 'Input', [
+      el('label', { class: 'field' }, [el('span', { class: 'field__label' }, ['Microphone']), devices]),
       el('p', { class: 'note' }, ['Echo cancellation, noise suppression and automatic gain are off. They would erase the image.']),
     ]),
+    railSection('B', 'FFT size', [fftControl.element, resolution]),
+    railSection('C', 'Display', [floorControl.element, ceilingControl.element, scaleControl.element, colormapControl.element]),
   ]);
   const stage = el('div', { class: 'stage' }, [
     el('div', { class: 'status' }, [
@@ -53,7 +116,23 @@ export function mountDecode(host: HTMLElement): { setVisible: (visible: boolean)
     waterfall.configure(Math.min(engine.fftSize / 2, MAX_BINS), engine.sampleRate, engine.hop);
     renderFrequencyAxis(frequencyAxis, waterfall.range(look.scale));
     renderTimeAxis(timeAxis, waterfall.columns * waterfall.secondsPerColumn);
+    resolution.textContent = `Hann window, hop ${engine.hop}, ${formatHz(engine.sampleRate / engine.fftSize)} per bin`;
   };
+
+  const listDevices = async (): Promise<void> => {
+    const found = await DecodeEngine.microphones();
+    const chosen = devices.value;
+    devices.replaceChildren(
+      el('option', { value: '' }, ['Default microphone']),
+      ...found
+        .filter((device) => device.deviceId && device.deviceId !== 'default')
+        .map((device, index) => el('option', { value: device.deviceId }, [device.label || `Microphone ${index + 1}`])),
+    );
+    devices.value = [...devices.options].some((option) => option.value === chosen) ? chosen : '';
+  };
+  devices.addEventListener('change', () => {
+    if (engine.running) void start();
+  });
   configure();
 
   let visible = false;
@@ -90,18 +169,14 @@ export function mountDecode(host: HTMLElement): { setVisible: (visible: boolean)
     if (!live) stats.textContent = '';
   };
 
-  toggle.addEventListener('click', async () => {
-    if (engine.running) {
-      engine.stop();
-      setLive(false, 'Stopped');
-      return;
-    }
+  const start = async (): Promise<void> => {
     try {
       toggle.disabled = true;
-      await engine.useMicrophone();
+      await engine.useMicrophone(devices.value || undefined);
       configure();
       setLive(true, 'Live');
       schedule();
+      await listDevices();
     } catch (error) {
       setLive(false, 'No microphone');
       message.hidden = false;
@@ -112,7 +187,17 @@ export function mountDecode(host: HTMLElement): { setVisible: (visible: boolean)
     } finally {
       toggle.disabled = false;
     }
+  };
+
+  toggle.addEventListener('click', () => {
+    if (engine.running) {
+      engine.stop();
+      setLive(false, 'Stopped');
+      return;
+    }
+    void start();
   });
+  fftControl.set(String(engine.fftSize));
 
   window.addEventListener('resize', schedule);
   new MutationObserver(() => {
