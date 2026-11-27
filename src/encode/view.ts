@@ -2,8 +2,10 @@ import './view.css';
 import { renderFrequencyAxis } from '../decode/axis';
 import type { Layout, Picture } from '../dsp/picture';
 import type { FrequencyRange } from '../dsp/scale';
-import { el, railSection, range, segmented } from '../ui/dom';
+import { encodeWav } from '../dsp/wav';
+import { download, el, railSection, range, segmented } from '../ui/dom';
 import { paintPicture } from './paint';
+import { Player } from './player';
 import { DEFAULT_PREPROCESS, preprocess, type Preprocess } from './preprocess';
 import { drawImage, drawText, pictureFromCanvas, SOURCE_HEIGHT, SOURCE_WIDTH, sourceCanvas } from './source';
 import { Superseded, Synth } from './synth';
@@ -47,6 +49,17 @@ export function mountEncode(host: HTMLElement): void {
   sourceView.height = resultView.height = SOURCE_HEIGHT;
   const axis = el('div', { class: 'axis axis--frequency', 'aria-hidden': 'true' });
   const status = el('p', { class: 'encode-status', role: 'status' });
+  const player = new Player();
+  const playIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z" fill="currentColor"/></svg>';
+  const stopIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" fill="currentColor"/></svg>';
+  const play = el('button', { class: 'play', type: 'button', 'aria-label': 'Play', disabled: '' });
+  play.innerHTML = playIcon;
+  const elapsed = el('span', {}, ['00.0']);
+  const total = el('span', { class: 'timecode__total' }, ['/08.0']);
+  const fill = el('div', { class: 'progress__fill' });
+  const playhead = el('div', { class: 'playhead', hidden: '' });
+  const exportWav = el('button', { class: 'button button--signal', type: 'button', disabled: '' }, ['Export WAV']);
+  const exportMeta = el('span', { class: 'meta' }, ['16-bit, 44.1 kHz']);
 
   // A / Source
   const textInput = el('input', { class: 'field__input', id: 'encode-text', value: state.text, maxlength: '40', autocomplete: 'off' });
@@ -150,8 +163,14 @@ export function mountEncode(host: HTMLElement): void {
           el('h2', { class: 'panel__title' }, [el('span', { class: 'panel__numeral' }, ['02']), 'Spectrogram']),
           el('span', { class: 'meta' }, ['FFT 2048, Hann, 75% overlap']),
         ]),
-        el('div', { class: 'plot' }, [axis, el('div', { class: 'plot__frame' }, [resultView])]),
+        el('div', { class: 'plot' }, [axis, el('div', { class: 'plot__frame' }, [resultView, playhead])]),
       ]),
+    ]),
+    el('div', { class: 'transport' }, [
+      play,
+      el('div', { class: 'timecode', 'aria-label': 'Playback position' }, [elapsed, total]),
+      el('div', { class: 'progress', 'aria-hidden': 'true' }, [fill]),
+      el('div', { class: 'export' }, [exportWav, exportMeta]),
     ]),
     status,
   ]);
@@ -188,12 +207,57 @@ export function mountEncode(host: HTMLElement): void {
         },
       );
       paintPicture(resultView, result.preview);
+      stopPlayback();
+      play.disabled = false;
+      exportWav.disabled = false;
+      total.textContent = `/${seconds(state.duration)}`;
+      exportMeta.textContent = `16-bit, 44.1 kHz, ${(result.samples.length * 2 / 1_000_000).toFixed(1)} MB`;
       status.textContent = `${state.duration.toFixed(1)} s of sound, made in ${result.seconds.toFixed(1)} s`;
     } catch (error) {
       if (error instanceof Superseded) return;
       status.textContent = `Could not encode: ${error instanceof Error ? error.message : String(error)}`;
     }
   };
+
+  const seconds = (value: number): string => value.toFixed(1).padStart(4, '0');
+
+  let frame = 0;
+  const showPosition = (): void => {
+    const position = player.position;
+    const fraction = position === null ? 0 : position / state.duration;
+    elapsed.textContent = seconds(position ?? 0);
+    fill.style.width = `${fraction * 100}%`;
+    playhead.hidden = position === null;
+    playhead.style.left = `${fraction * 100}%`;
+    frame = position === null ? 0 : requestAnimationFrame(showPosition);
+  };
+
+  const stopPlayback = (): void => {
+    player.stop();
+    play.innerHTML = playIcon;
+    play.setAttribute('aria-label', 'Play');
+    cancelAnimationFrame(frame);
+    showPosition();
+  };
+
+  play.addEventListener('click', async () => {
+    if (player.playing) {
+      stopPlayback();
+      return;
+    }
+    if (!result) return;
+    await player.play(result.samples, SAMPLE_RATE, stopPlayback);
+    play.innerHTML = stopIcon;
+    play.setAttribute('aria-label', 'Stop');
+    showPosition();
+  });
+
+  exportWav.addEventListener('click', () => {
+    if (!result) return;
+    const name = (state.source === 'text' ? state.text.trim() : 'image') || 'phantom';
+    const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'phantom';
+    download(new Blob([encodeWav(result.samples, SAMPLE_RATE)], { type: 'audio/wav' }), `phantom-${slug}.wav`);
+  });
 
   const refreshProcessed = (): void => {
     if (!raw) return;
