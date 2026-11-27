@@ -95,3 +95,58 @@
   text-align: center;
   color: var(--color-text-muted);
 }
+
+/* Value under the pointer */
+
+.cursor {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 0;
+  border-top: var(--rule) solid var(--color-signal);
+  pointer-events: none;
+}
+
+.cursor__label {
+  position: absolute;
+  right: var(--space-2);
+  bottom: var(--space-1);
+  padding: 0 var(--space-1);
+  background: var(--color-surface);
+  color: var(--color-signal);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Big numbers under the waterfall */
+
+.readouts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+.readout {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding-top: var(--space-2);
+  border-top: var(--rule) solid var(--color-rule-strong);
+}
+
+.readout__value {
+  font-family: var(--font-display);
+  font-size: var(--text-numeral);
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 40rem) {
+  .readout__value {
+    font-size: var(--text-xl);
+  }
+}

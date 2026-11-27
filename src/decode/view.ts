@@ -1,7 +1,7 @@
 import './view.css';
 import { readRgb } from '../tokens/read';
 import { formatHz } from '../dsp/scale';
-import { el, railSection, range, segmented } from '../ui/dom';
+import { download, el, railSection, range, segmented } from '../ui/dom';
 import { renderFrequencyAxis, renderTimeAxis } from './axis';
 import { DecodeEngine } from './engine';
 import { MAX_BINS, poolBins, Waterfall, type WaterfallLook } from './waterfall';
@@ -24,6 +24,16 @@ export function mountDecode(host: HTMLElement): { setVisible: (visible: boolean)
   const label = el('span', { class: 'status__label' }, ['Idle']);
   const stats = el('span', { class: 'status__stats' });
   const toggle = el('button', { class: 'button button--signal', type: 'button' }, ['Start listening']);
+  const freeze = el('button', { class: 'button button--secondary', type: 'button', 'aria-pressed': 'false' }, ['Freeze']);
+  const exportPng = el('button', { class: 'button button--secondary', type: 'button' }, ['Export PNG']);
+  const cursor = el('div', { class: 'cursor', hidden: '' }, [el('span', { class: 'cursor__label' })]);
+  const readout = (title: string): { element: HTMLElement; value: HTMLElement } => {
+    const value = el('span', { class: 'readout__value' }, ['–']);
+    return { element: el('div', { class: 'readout' }, [el('span', { class: 'meta' }, [title]), value]), value };
+  };
+  const peak = readout('Peak');
+  const level = readout('Level');
+  const buffer = readout('Frames via');
 
   const fileInput = el('input', { type: 'file', accept: 'audio/*,.wav,.mp3,.m4a,.flac,.ogg', class: 'visually-hidden', id: 'decode-file' });
   const fileButton = el('label', { class: 'button button--secondary file-button', for: 'decode-file' }, ['Choose audio file']);
@@ -123,9 +133,10 @@ export function mountDecode(host: HTMLElement): { setVisible: (visible: boolean)
   const stage = el('div', { class: 'stage' }, [
     el('div', { class: 'status' }, [
       el('div', { class: 'status__state', role: 'status' }, [dot, label, stats]),
-      el('div', { class: 'button-row' }, [toggle]),
+      el('div', { class: 'button-row' }, [toggle, freeze, exportPng]),
     ]),
-    el('div', { class: 'waterfall' }, [frequencyAxis, el('div', { class: 'waterfall__frame' }, [canvas, message]), timeAxis]),
+    el('div', { class: 'waterfall' }, [frequencyAxis, el('div', { class: 'waterfall__frame' }, [canvas, cursor, message]), timeAxis]),
+    el('div', { class: 'readouts' }, [peak.element, level.element, buffer.element]),
   ]);
   host.append(el('div', { class: 'workbench' }, [rail, stage]));
 
@@ -137,7 +148,11 @@ export function mountDecode(host: HTMLElement): { setVisible: (visible: boolean)
     toggle.disabled = true;
   }
 
-  const engine = new DecodeEngine(DEFAULT_FFT, (frame) => waterfall?.push(poolBins(frame)));
+  let frozen = false;
+  const engine = new DecodeEngine(DEFAULT_FFT, (frame) => {
+    if (!frozen) waterfall?.push(poolBins(frame));
+  });
+  buffer.value.textContent = engine.transport === 'shared' ? 'Shared' : 'Messages';
 
   const configure = (): void => {
     if (!waterfall) return;
@@ -168,11 +183,39 @@ export function mountDecode(host: HTMLElement): { setVisible: (visible: boolean)
   let fpsFrames = 0;
   let fpsSince = performance.now();
   let fps = 0;
+  let dropped = 0;
+  let startedAt = 0;
+  let pointer: { x: number; y: number } | null = null;
+
+  const clock = (seconds: number): string => {
+    const minutes = Math.floor(seconds / 60);
+    return `${String(minutes).padStart(2, '0')}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
+  };
+
+  const updateReadouts = (): void => {
+    const frame = waterfall?.latest();
+    if (!waterfall || !frame) return;
+    let loudest = 0;
+    for (let bin = 1; bin < frame.length; bin++) if (frame[bin]! > frame[loudest]!) loudest = bin;
+    peak.value.textContent = formatHz((loudest * waterfall.sampleRate) / 2 / waterfall.bins);
+    level.value.textContent = `${Math.round(frame[loudest]!)} dB`;
+  };
+
+  const updateCursor = (): void => {
+    if (!waterfall || !pointer) {
+      cursor.hidden = true;
+      return;
+    }
+    const value = waterfall.valueAt(pointer.x, pointer.y, look.scale);
+    cursor.hidden = false;
+    cursor.style.bottom = `${pointer.y * 100}%`;
+    cursor.firstElementChild!.textContent = `${formatHz(value.hz)} · ${value.db < -200 ? '–' : Math.round(value.db)} dB`;
+  };
 
   const render = (now: number): void => {
     frameRequest = 0;
     if (!waterfall) return;
-    if (engine.running) engine.poll();
+    if (engine.running) dropped += engine.poll().dropped;
     waterfall.resize();
     waterfall.draw(look);
     fpsFrames++;
@@ -180,8 +223,12 @@ export function mountDecode(host: HTMLElement): { setVisible: (visible: boolean)
       fps = Math.round((fpsFrames * 1000) / (now - fpsSince));
       fpsFrames = 0;
       fpsSince = now;
-      stats.textContent = engine.running ? `${fps} fps · FFT ${engine.fftSize}` : '';
+      if (engine.running) {
+        stats.textContent = `${fps} fps · ${dropped} dropped · ${clock((now - startedAt) / 1000)} running`;
+        if (!frozen) updateReadouts();
+      }
     }
+    updateCursor();
     if (visible && engine.running) frameRequest = requestAnimationFrame(render);
   };
   const schedule = (): void => {
@@ -200,6 +247,10 @@ export function mountDecode(host: HTMLElement): { setVisible: (visible: boolean)
     label.textContent = text;
     message.hidden = live;
     if (!live) stats.textContent = '';
+    if (live) {
+      startedAt = performance.now();
+      dropped = 0;
+    }
     updateToggle();
   };
 
@@ -260,6 +311,35 @@ export function mountDecode(host: HTMLElement): { setVisible: (visible: boolean)
     void start();
   });
   fftControl.set(String(engine.fftSize));
+
+  freeze.addEventListener('click', () => {
+    frozen = !frozen;
+    freeze.setAttribute('aria-pressed', String(frozen));
+    freeze.textContent = frozen ? 'Resume' : 'Freeze';
+    schedule();
+  });
+
+  exportPng.addEventListener('click', () => {
+    if (!waterfall) return;
+    const image = waterfall.toImageData(look);
+    const sheet = document.createElement('canvas');
+    sheet.width = image.width;
+    sheet.height = image.height;
+    sheet.getContext('2d')?.putImageData(image, 0, 0);
+    sheet.toBlob((blob) => {
+      if (blob) download(blob, `phantom-${new Date().toISOString().slice(0, 19).replaceAll(':', '-')}.png`);
+    }, 'image/png');
+  });
+
+  canvas.addEventListener('pointermove', (event) => {
+    const box = canvas.getBoundingClientRect();
+    pointer = { x: (event.clientX - box.left) / box.width, y: 1 - (event.clientY - box.top) / box.height };
+    schedule();
+  });
+  canvas.addEventListener('pointerleave', () => {
+    pointer = null;
+    schedule();
+  });
 
   window.addEventListener('resize', schedule);
   new MutationObserver(() => {

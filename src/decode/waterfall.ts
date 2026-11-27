@@ -1,4 +1,4 @@
-import type { AxisScale, FrequencyRange } from '../dsp/scale';
+import { frequencyAt, type AxisScale, type FrequencyRange } from '../dsp/scale';
 
 export type Colormap = 'ink' | 'slate';
 export type Rgb = [number, number, number];
@@ -169,6 +169,51 @@ export class Waterfall {
   range(scale: AxisScale): FrequencyRange {
     const nyquist = this.sampleRate / 2;
     return scale === 'log' ? { min: LOG_MIN_HZ, max: nyquist, scale } : { min: 0, max: nyquist, scale };
+  }
+
+  /** Column index in the history for a position from 0 (oldest) to 1 (now). */
+  private columnAt(x: number): number {
+    const offset = Math.min(this.columns - 1, Math.max(0, Math.floor(x * this.columns)));
+    return (this.next + offset) % this.columns;
+  }
+
+  private binAt(hz: number): number {
+    return Math.min(this.bins - 1, Math.max(0, Math.round(hz / (this.sampleRate / 2 / this.bins))));
+  }
+
+  /** What is under a point of the waterfall, x and y from 0 to 1, y up. */
+  valueAt(x: number, y: number, scale: AxisScale): { hz: number; db: number; secondsAgo: number } {
+    const hz = frequencyAt(this.range(scale), y);
+    const db = this.history[this.columnAt(x) * this.bins + this.binAt(hz)] ?? EMPTY_DB;
+    return { hz, db, secondsAgo: (1 - x) * this.columns * this.secondsPerColumn };
+  }
+
+  /** The newest frame, or null before the first one. */
+  latest(): Float32Array | null {
+    if (this.bins === 0) return null;
+    const column = (this.next - 1 + this.columns) % this.columns;
+    const frame = this.history.subarray(column * this.bins, (column + 1) * this.bins);
+    return frame[0] === EMPTY_DB ? null : frame;
+  }
+
+  /** The whole waterfall as pixels, one pixel per column, `height` rows on the chosen axis. */
+  toImageData(look: WaterfallLook, height = 1024): ImageData {
+    const image = new ImageData(this.columns, height);
+    const range = this.range(look.scale);
+    const bins = new Int32Array(height);
+    for (let row = 0; row < height; row++) bins[row] = this.binAt(frequencyAt(range, 1 - row / (height - 1)));
+    for (let x = 0; x < this.columns; x++) {
+      const column = this.columnAt((x + 0.5) / this.columns);
+      for (let row = 0; row < height; row++) {
+        const [r, g, b] = shade(this.history[column * this.bins + bins[row]!]!, look);
+        const index = (row * this.columns + x) * 4;
+        image.data[index] = r;
+        image.data[index + 1] = g;
+        image.data[index + 2] = b;
+        image.data[index + 3] = 255;
+      }
+    }
+    return image;
   }
 
   /** Matches the drawing buffer to the canvas size on screen. */
