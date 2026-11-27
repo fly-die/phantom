@@ -1,7 +1,7 @@
 import './view.css';
 import { renderFrequencyAxis } from '../decode/axis';
 import type { Layout, Picture } from '../dsp/picture';
-import type { FrequencyRange } from '../dsp/scale';
+import { formatHz, type AxisScale, type FrequencyRange } from '../dsp/scale';
 import { encodeWav } from '../dsp/wav';
 import { download, el, railSection, range, segmented } from '../ui/dom';
 import { paintPicture } from './paint';
@@ -138,6 +138,56 @@ export function mountEncode(host: HTMLElement): void {
     refreshProcessed();
   });
 
+  // C / Mapping
+  const duration = range({
+    label: 'Duration',
+    min: 2,
+    max: 30,
+    step: 0.5,
+    value: state.duration,
+    format: (value) => `${value.toFixed(1)} s`,
+    onInput: (value) => {
+      state.duration = value;
+      scheduleSynth();
+    },
+  });
+  const frequencyField = (id: string, value: number): HTMLInputElement => {
+    const input = el('input', { class: 'field__input', id, type: 'number', min: '20', max: '22000', step: '10', inputmode: 'numeric' });
+    input.value = String(value);
+    return input;
+  };
+  const low = frequencyField('encode-low', state.range.min);
+  const high = frequencyField('encode-high', state.range.max);
+  const rangeNote = el('p', { class: 'meta' });
+  const scaleControl = segmented<AxisScale>(
+    'Frequency axis',
+    [
+      { value: 'log', label: 'Log' },
+      { value: 'linear', label: 'Linear' },
+    ],
+    state.range.scale,
+    (value) => {
+      state.range.scale = value;
+      refreshMapping();
+    },
+  );
+  const readRange = (): void => {
+    const min = Math.round(Number(low.value));
+    const max = Math.round(Number(high.value));
+    if (!Number.isFinite(min) || !Number.isFinite(max) || min < 20 || max > 22_000 || max - min < 200) {
+      rangeNote.textContent = 'Use 20 Hz to 22 kHz, at least 200 Hz apart.';
+      return;
+    }
+    state.range.min = min;
+    state.range.max = max;
+    refreshMapping();
+  };
+  low.addEventListener('change', readRange);
+  high.addEventListener('change', readRange);
+  const phonePreset = el('button', { class: 'button button--secondary', type: 'button' }, ['Phone speaker']);
+  phonePreset.title = 'Fits what a phone speaker can play: 1 to 12 kHz, pure black and white, 8 s';
+  phonePreset.addEventListener('click', () => applyPhonePreset());
+
   const rail = el('div', { class: 'rail' }, [
     railSection('A', 'Source', [sourceControl.element, textFields, imageFields]),
     railSection('B', 'Preprocess', [
@@ -146,6 +196,16 @@ export function mountEncode(host: HTMLElement): void {
       el('label', { class: 'field field--inline' }, [thresholdOn, 'Pure black and white']),
       threshold.element,
       el('label', { class: 'field field--inline' }, [invert, 'Invert']),
+    ]),
+    railSection('C', 'Mapping', [
+      duration.element,
+      el('div', { class: 'field-row' }, [
+        el('label', { class: 'field' }, [el('span', { class: 'field__label' }, ['Low, Hz']), low]),
+        el('label', { class: 'field' }, [el('span', { class: 'field__label' }, ['High, Hz']), high]),
+      ]),
+      rangeNote,
+      scaleControl.element,
+      phonePreset,
     ]),
   ]);
 
@@ -292,7 +352,34 @@ export function mountEncode(host: HTMLElement): void {
     void refreshSource();
   });
 
-  renderFrequencyAxis(axis, state.range);
+  const refreshMapping = (): void => {
+    low.value = String(state.range.min);
+    high.value = String(state.range.max);
+    rangeNote.textContent = `${formatHz(state.range.min)} to ${formatHz(state.range.max)}, top row highest`;
+    renderFrequencyAxis(axis, state.range);
+    scheduleSynth();
+  };
+
+  /**
+   * Phone speakers play almost nothing below about 500 Hz and roll off above
+   * 12 to 14 kHz, and grey tones drown in room noise. Pure black and white in
+   * the band they can play is what survives the trip through the air.
+   */
+  const applyPhonePreset = (): void => {
+    state.range = { min: 1000, max: 12_000, scale: 'log' };
+    scaleControl.set('log');
+    state.duration = 8;
+    duration.set(8);
+    thresholdLevel = 0.5;
+    threshold.set(0.5);
+    thresholdOn.checked = true;
+    thresholdSlider.disabled = false;
+    state.preprocess.threshold = 0.5;
+    refreshMapping();
+    refreshProcessed();
+  };
+
+  refreshMapping();
   new MutationObserver(() => {
     if (processed) paintPicture(sourceView, processed);
     if (result) paintPicture(resultView, result.preview);
