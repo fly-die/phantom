@@ -188,6 +188,32 @@ export function mountEncode(host: HTMLElement): void {
   phonePreset.title = 'Fits what a phone speaker can play: 1 to 12 kHz, pure black and white, 8 s';
   phonePreset.addEventListener('click', () => applyPhonePreset());
 
+  // D / Synthesis
+  const iterations = range({
+    label: 'Iterations',
+    min: 10,
+    max: 100,
+    step: 5,
+    value: state.iterations,
+    format: (value) => String(value),
+    onInput: (value) => {
+      state.iterations = value;
+      scheduleSynth();
+    },
+  });
+  const methodChoice = (value: Method, title: string, detail: string): HTMLElement => {
+    const radio = el('input', { type: 'radio', name: 'encode-method', value });
+    radio.checked = state.method === value;
+    radio.addEventListener('change', () => {
+      if (!radio.checked) return;
+      state.method = value;
+      iterations.element.hidden = value !== 'griffin-lim';
+      scheduleSynth();
+    });
+    return el('label', { class: 'choice' }, [radio, el('span', {}, [title, el('span', { class: 'choice__detail' }, [detail])])]);
+  };
+  iterations.element.hidden = state.method !== 'griffin-lim';
+
   const rail = el('div', { class: 'rail' }, [
     railSection('A', 'Source', [sourceControl.element, textFields, imageFields]),
     railSection('B', 'Preprocess', [
@@ -206,6 +232,13 @@ export function mountEncode(host: HTMLElement): void {
       rangeNote,
       scaleControl.element,
       phonePreset,
+    ]),
+    railSection('D', 'Synthesis', [
+      el('div', { class: 'choices', role: 'radiogroup', 'aria-label': 'Synthesis' }, [
+        methodChoice('additive', 'Additive sine bank', 'Clean and crisp. One sine per row.'),
+        methodChoice('griffin-lim', 'Griffin-Lim', 'More natural sound, a little noisier.'),
+      ]),
+      iterations.element,
     ]),
   ]);
 
@@ -272,7 +305,8 @@ export function mountEncode(host: HTMLElement): void {
       exportWav.disabled = false;
       total.textContent = `/${seconds(state.duration)}`;
       exportMeta.textContent = `16-bit, 44.1 kHz, ${(result.samples.length * 2 / 1_000_000).toFixed(1)} MB`;
-      status.textContent = `${state.duration.toFixed(1)} s of sound, made in ${result.seconds.toFixed(1)} s`;
+      const how = state.method === 'griffin-lim' ? `Griffin-Lim, ${state.iterations} iterations` : 'additive';
+      status.textContent = `${state.duration.toFixed(1)} s of sound, ${how}, made in ${result.seconds.toFixed(1)} s`;
     } catch (error) {
       if (error instanceof Superseded) return;
       status.textContent = `Could not encode: ${error instanceof Error ? error.message : String(error)}`;

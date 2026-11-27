@@ -431,3 +431,29 @@ a:hover {
 .range__input:disabled {
   opacity: 0.4;
 }
+
+.choices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.choice {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.choice input {
+  width: 1.125rem;
+  height: 1.125rem;
+  margin: 0.125rem 0 0;
+  accent-color: var(--color-ink);
+}
+
+.choice__detail {
+  display: block;
+  color: var(--color-text-muted);
+}

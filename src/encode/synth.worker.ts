@@ -3,6 +3,7 @@
  * of that sound so the page can show both side by side.
  */
 import { synthesizeAdditive } from '../dsp/additive';
+import { synthesizeGriffinLim } from '../dsp/griffin-lim';
 import { spectrogramPicture } from '../dsp/preview';
 import type { SynthReply, SynthRequest } from './synth-types';
 
@@ -23,7 +24,10 @@ scope.addEventListener('message', (event: MessageEvent<SynthRequest>) => {
       lastReport = now;
       reply({ id: request.id, kind: 'progress', value });
     };
-    const samples = synthesizeAdditive(request.picture, request.layout, progress);
+    const samples =
+      request.method === 'griffin-lim'
+        ? synthesizeGriffinLim(request.picture, request.layout, { iterations: request.iterations, onProgress: progress })
+        : synthesizeAdditive(request.picture, request.layout, progress);
     const preview = spectrogramPicture(samples, request.layout.sampleRate, request.layout.range, {
       width: request.previewWidth,
       height: request.previewHeight,
