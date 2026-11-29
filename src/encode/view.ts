@@ -31,7 +31,7 @@ interface EncodeState {
 export function mountEncode(host: HTMLElement): void {
   const state: EncodeState = {
     source: 'text',
-    text: 'FLYNN',
+    text: 'TEST',
     preprocess: { ...DEFAULT_PREPROCESS },
     range: { min: 200, max: 16_000, scale: 'log' },
     duration: 8,
@@ -258,9 +258,9 @@ export function mountEncode(host: HTMLElement): void {
     return button;
   };
   const presetRow = el('div', { class: 'presets' }, [
-    preset('01', 'Text: FLYNN', 'The demo. Reads through a phone speaker.', () => {
-      state.text = 'FLYNN';
-      textInput.value = 'FLYNN';
+    preset('01', 'Text: TEST', 'The demo. Reads through a phone speaker.', () => {
+      state.text = 'TEST';
+      textInput.value = 'TEST';
       setSource('text');
       applyPhonePreset();
     }),
