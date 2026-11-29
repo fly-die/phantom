@@ -7,7 +7,7 @@ Paint a picture into sound, then read it back from a spectrogram.
 Live at [phantom.flynndiener.ch](https://phantom.flynndiener.ch). Encode on a phone, play it out loud, decode on a laptop and watch the picture appear.
 
 <!-- TODO: docs/demo.gif, a phone playing TEST while the laptop waterfall draws it -->
-<p align="center"><img src="public/og.png" alt="The word phantom, read back from a spectrogram of the sound it was encoded into." width="600" /></p>
+<p align="center"><img src="public/og.png" alt="The word phantom, glowing on a dark spectrogram of the sound it was encoded into." width="600" /></p>
 
 ## What it does
 
