@@ -54,35 +54,38 @@
   --grain-opacity: 0.22;
   --grain-blend: multiply;
   --grain-filter: none;
+  --glow: none;
 
   color-scheme: light;
 }
 
 /*
- * Dark theme: the ink has been spilled over the page. The ground is ink, the
- * writing is the colour of the paper. Slate and orange lighten so they still
- * read as the second colour and the accent. Only the raw colours swap; every
- * role above keeps pointing at the same name, and the spectrograms, which
- * paint with paper and ink, invert with the page.
+ * Dark theme: the lab at night. A blue-black ground like the screen of a
+ * spectrum analyser, the writing in a cool phosphor white, slate turned up so
+ * it glows, and the burnt orange still the one warm thing on the page. Paper
+ * grain gives way to faint scanlines. Only the raw colours swap; every role
+ * above keeps pointing at the same name, and the spectrograms, which paint
+ * with paper and ink, follow the page.
  */
 :root[data-theme='dark'] {
-  --color-bone: #171614;
-  --color-ecru: #1c1a18;
-  --color-paper: #211f1c;
-  --color-concrete: #5e5b55;
-  --color-steel: #8b8881;
-  --color-ink: #ece7dc;
-  --color-ink-soft: #b3aea3;
-  --color-slate: #9fb4cb;
-  --color-orange: #e2814f;
-  --color-on-signal: #171614;
+  --color-bone: #0b0e12;
+  --color-ecru: #10141a;
+  --color-paper: #080a0d;
+  --color-concrete: #35404c;
+  --color-steel: #7a8796;
+  --color-ink: #dcebf7;
+  --color-ink-soft: #8c9bab;
+  --color-slate: #6fa8dc;
+  --color-orange: #ff7a3c;
+  --color-on-signal: #0b0e12;
 
-  --color-rule: rgb(236 231 220 / 0.3);
+  --color-rule: rgb(150 185 220 / 0.2);
 
-  /* The same grain, turned light so it shows on a dark ground. */
-  --grain-opacity: 0.07;
-  --grain-blend: screen;
-  --grain-filter: invert(1);
+  --grain: repeating-linear-gradient(to bottom, rgb(150 190 230 / 0.07) 0 1px, transparent 1px 3px);
+  --grain-opacity: 1;
+  --grain-blend: normal;
+  --grain-filter: none;
+  --glow: 0 0 28px rgb(111 168 220 / 0.45);
 
   color-scheme: dark;
 }

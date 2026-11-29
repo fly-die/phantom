@@ -99,6 +99,7 @@ a:hover {
   line-height: 0.85;
   letter-spacing: -0.01em;
   text-transform: uppercase;
+  text-shadow: var(--glow);
 }
 
 .page__intro {
