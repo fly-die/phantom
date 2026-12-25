@@ -15,6 +15,7 @@ Live at [phantom.flynndiener.ch](https://phantom.flynndiener.ch). Encode on a ph
 - **Shape the picture** before it becomes sound: contrast, gamma, pure black and white, invert.
 - **Choose the band**: duration from 2 to 30 s, lowest and highest frequency, log or linear axis. The phone speaker preset fits what a phone can play: 1 to 12 kHz, pure black and white.
 - **Two ways to make the sound.** An additive sine bank gives the cleanest picture. Griffin-Lim gives a more natural sound with a little more noise.
+- **Lofi tune.** Play the same picture as music instead: it is read as 16 by 12 squares, with bells on the top rows, bass on the bottom rows and keys between, over a soft beat and vinyl crackle. Three moods, any speed.
 - **Draw** with a brush and an eraser, with undo and clear.
 - **Presets:** the TEST demo, a QR code, an original line drawing, your own photo.
 - **Decode** live from a microphone or from an audio file, in a scrolling waterfall: FFT size from 1024 to 8192, level floor and ceiling, log or linear axis, ink or slate colours.
