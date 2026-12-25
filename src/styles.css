@@ -14,26 +14,12 @@ body {
   color: var(--color-text);
   font-family: var(--font-text);
   font-size: var(--text-md);
-  line-height: 1.5;
+  line-height: 1.45;
   -webkit-font-smoothing: antialiased;
-}
-
-/* Paper grain over the whole page. */
-body::before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  z-index: 1;
-  background-image: var(--grain);
-  opacity: var(--grain-opacity);
-  mix-blend-mode: var(--grain-blend);
-  filter: var(--grain-filter);
-  pointer-events: none;
 }
 
 a {
   color: inherit;
-  text-decoration-thickness: var(--rule);
   text-underline-offset: 0.2em;
 }
 
@@ -42,107 +28,72 @@ a:hover {
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-signal);
+  outline: 2px solid var(--color-accent);
   outline-offset: 2px;
 }
 
 #app {
   max-width: var(--page-width);
   margin: 0 auto;
-  padding: 0 var(--page-gutter);
+  padding: 0 var(--page-gutter) var(--space-12);
 }
 
 /* Page frame */
 
-.page__bar,
-.page__footer {
+.page__bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-2) var(--space-6);
-  padding: var(--space-4) 0;
-  font-size: var(--text-sm);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.page__bar {
-  border-bottom: var(--rule) solid var(--color-rule-strong);
-}
-
-.page__meta {
-  margin: 0 auto;
-  color: var(--color-text-muted);
-}
-
-@media (max-width: 40rem) {
-  .page__meta {
-    display: none;
-  }
-}
-
-.page__title {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: var(--space-4) var(--space-8);
-  margin-top: var(--space-8);
+  gap: var(--space-3) var(--space-6);
+  padding: var(--space-4) 0 var(--space-6);
 }
 
 .wordmark {
   margin: 0;
   font-family: var(--font-display);
-  font-size: var(--text-wordmark);
+  font-size: 1.875rem;
   font-weight: 600;
-  line-height: 0.85;
-  letter-spacing: -0.01em;
-  text-transform: uppercase;
-  text-shadow: var(--glow);
+  line-height: 1;
 }
 
-.page__intro {
-  max-width: 34rem;
-  margin: var(--space-6) 0 0;
-  font-size: var(--text-lg);
-  line-height: 1.35;
-}
-
-.page__main {
-  margin-top: var(--space-8);
-  border-top: var(--rule) solid var(--color-rule-strong);
+.page__links {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  font-size: var(--text-sm);
 }
 
 .page__footer {
-  margin-top: var(--space-16);
-  border-top: var(--rule) solid var(--color-rule-strong);
+  margin-top: var(--space-8);
   color: var(--color-text-muted);
+  font-size: var(--text-sm);
 }
 
-/* Encode and decode tabs */
+/* Which way it goes: a picture into sound, or a sound back into its picture. */
 
 .tabs {
   display: flex;
-  border: var(--rule) solid var(--color-rule-strong);
+  padding: var(--space-1);
+  border-radius: var(--radius-pill);
+  background: var(--color-panel);
 }
 
 .tabs__tab {
   display: flex;
-  align-items: baseline;
-  gap: var(--space-2);
+  flex: 1;
+  align-items: center;
+  justify-content: center;
   min-height: 2.75rem;
-  padding: var(--space-2) var(--space-6);
-  font-family: var(--font-display);
-  font-size: var(--text-lg);
-  font-weight: 600;
-  letter-spacing: 0.04em;
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-pill);
+  font-weight: 500;
   text-decoration: none;
-  text-transform: uppercase;
+  white-space: nowrap;
 }
 
-.tabs__tab + .tabs__tab {
-  border-left: var(--rule) solid var(--color-rule-strong);
+.tabs__tab:hover {
+  color: inherit;
 }
 
 .tabs__tab[aria-current='page'] {
@@ -150,49 +101,50 @@ a:hover {
   color: var(--color-bone);
 }
 
-.tabs__numeral {
-  font-size: var(--text-sm);
-  font-variant-numeric: tabular-nums;
+/* On a phone the name and the links share the first line, the switch gets the second. */
+@media (max-width: 44rem) {
+  .tabs {
+    order: 3;
+    flex-basis: 100%;
+  }
 }
 
-/* Workbench: controls on the left, what they make on the right */
+/* Reveal: the controls in a card on the left, the picture on the right */
 
 .workbench {
   display: flex;
   flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-6);
 }
 
 .rail {
-  flex: 1 1 var(--rail-width);
-  max-width: var(--rail-width);
   display: flex;
+  flex: 1 1 var(--rail-width);
   flex-direction: column;
-  gap: var(--space-8);
-  padding: var(--space-6) var(--space-6) var(--space-6) 0;
-  border-right: var(--rule) solid var(--color-rule);
+  gap: var(--space-6);
+  max-width: var(--rail-width);
+  padding: var(--space-6);
+  border-radius: var(--radius-card);
+  background: var(--color-panel);
 }
 
 .stage {
-  flex: 999 1 36rem;
-  min-width: 0;
   display: flex;
+  flex: 999 1 32rem;
   flex-direction: column;
-  gap: var(--space-6);
-  padding: var(--space-6) 0 var(--space-6) var(--space-8);
+  gap: var(--space-4);
+  min-width: 0;
 }
 
-/* On a phone the result and the play button come first, the controls follow. */
+/* On a phone the picture and the button to start come first, the controls follow. */
 @media (max-width: 56rem) {
   .rail {
     max-width: none;
-    padding-right: 0;
-    border-right: 0;
-    border-top: var(--rule) solid var(--color-rule);
   }
 
   .stage {
     order: -1;
-    padding-left: 0;
   }
 }
 
@@ -202,22 +154,25 @@ a:hover {
   gap: var(--space-3);
 }
 
-.rail__title,
+.rail__title {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
 .field__label,
 .meta {
   margin: 0;
-  font-size: var(--text-xs);
-  font-weight: 500;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
   color: var(--color-text-muted);
+  font-size: var(--text-sm);
 }
 
 .note {
   margin: 0;
   padding: var(--space-3);
-  border: var(--rule) solid var(--color-accent);
-  color: var(--color-accent);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
   font-size: var(--text-sm);
   line-height: 1.4;
 }
@@ -227,13 +182,20 @@ a:hover {
 .segmented {
   display: grid;
   grid-template-columns: repeat(var(--segments, 2), minmax(0, 1fr));
-  border: var(--rule) solid var(--color-rule-strong);
+  padding: var(--space-1);
+  border-radius: var(--radius-control);
+  background: var(--color-panel);
+}
+
+.rail .segmented {
+  background: var(--color-ground);
 }
 
 .segmented__button {
   min-height: 2.75rem;
   padding: 0 var(--space-2);
   border: 0;
+  border-radius: 0.625rem;
   background: none;
   color: var(--color-text);
   font: inherit;
@@ -242,13 +204,9 @@ a:hover {
   cursor: pointer;
 }
 
-.segmented__button + .segmented__button {
-  border-left: var(--rule) solid var(--color-rule-strong);
-}
-
 .segmented__button[aria-pressed='true'] {
-  background: var(--color-ink);
-  color: var(--color-bone);
+  background: var(--color-surface);
+  box-shadow: inset 0 0 0 1px var(--color-rule);
 }
 
 .range {
@@ -265,14 +223,19 @@ a:hover {
 }
 
 .range__value {
-  font-variant-numeric: tabular-nums;
   color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
 }
 
 .range__input {
   width: 100%;
+  min-height: 1.75rem;
   margin: 0;
-  accent-color: var(--color-ink);
+  accent-color: var(--color-accent);
+}
+
+.range__input:disabled {
+  opacity: 0.4;
 }
 
 .field {
@@ -285,6 +248,7 @@ a:hover {
   flex-direction: row;
   align-items: center;
   gap: var(--space-3);
+  min-height: 2rem;
   font-size: var(--text-sm);
 }
 
@@ -292,16 +256,16 @@ a:hover {
   width: 1.125rem;
   height: 1.125rem;
   margin: 0;
-  accent-color: var(--color-ink);
+  accent-color: var(--color-accent);
 }
 
 .field__input {
   width: 100%;
   min-height: 2.75rem;
   padding: 0 var(--space-3);
-  border: var(--rule) solid var(--color-rule-strong);
-  border-radius: 0;
-  background: var(--color-surface);
+  border: var(--rule) solid var(--color-rule);
+  border-radius: var(--radius-control);
+  background: var(--color-ground);
   color: var(--color-text);
   font: inherit;
 }
@@ -316,41 +280,30 @@ a:hover {
   min-height: 2.75rem;
   padding: 0 var(--space-6);
   border: var(--rule) solid var(--color-ink);
-  border-radius: 0;
+  border-radius: var(--radius-control);
   background: var(--color-ink);
   color: var(--color-bone);
   font: inherit;
-  font-weight: 500;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-weight: 600;
   cursor: pointer;
 }
 
 .button:hover:not(:disabled) {
-  border-color: var(--color-accent);
-  background: var(--color-accent);
+  opacity: 0.85;
 }
 
 .button--secondary {
-  background: none;
-  color: var(--color-ink);
+  border-color: var(--color-rule);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-weight: 500;
 }
 
-.button--secondary:hover:not(:disabled) {
-  color: var(--color-bone);
-}
-
-/* The one warm accent: used for the action that produces a file or starts listening. */
+/* The one green button: it starts something, like playing or listening. */
 .button--signal {
   border-color: var(--color-signal);
   background: var(--color-signal);
   color: var(--color-on-signal);
-}
-
-.button--signal:hover:not(:disabled) {
-  border-color: var(--color-ink);
-  background: var(--color-ink);
-  color: var(--color-bone);
 }
 
 .button:disabled {
@@ -366,54 +319,6 @@ a:hover {
   gap: var(--space-2);
 }
 
-/* Panels on the stage */
-
-.panel {
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  min-width: 0;
-}
-
-.panel__head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-2) var(--space-4);
-}
-
-.panel__title {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: var(--text-xl);
-  font-weight: 600;
-  line-height: 1;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-}
-
-.panel__numeral {
-  margin-right: var(--space-2);
-  color: var(--color-accent);
-  font-variant-numeric: tabular-nums;
-}
-
-[hidden] {
-  display: none !important;
-}
-
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
 /* A label styled as a button, for file inputs. Shows focus from the hidden input. */
 .file-button {
   display: inline-flex;
@@ -422,17 +327,8 @@ a:hover {
 }
 
 .visually-hidden:focus-visible + .file-button {
-  outline: 2px solid var(--color-signal);
+  outline: 2px solid var(--color-accent);
   outline-offset: 2px;
-}
-
-.meta--plain {
-  letter-spacing: 0;
-  text-transform: none;
-}
-
-.range__input:disabled {
-  opacity: 0.4;
 }
 
 .choices {
@@ -453,10 +349,28 @@ a:hover {
   width: 1.125rem;
   height: 1.125rem;
   margin: 0.125rem 0 0;
-  accent-color: var(--color-ink);
+  accent-color: var(--color-accent);
 }
 
 .choice__detail {
   display: block;
   color: var(--color-text-muted);
+}
+
+.meta--plain {
+  color: var(--color-text);
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

@@ -1,40 +1,49 @@
 /*
- * Design tokens, shared with the other apps on flynndiener.ch. Bone and ecru
- * ground, black as ink on the page, slate blue as the one second colour of
- * this app and burnt orange as its single warm accent. Hairline rules and
- * paper grain instead of shadows, gradients or rounded corners.
+ * Design tokens. A warm paper ground, soft cards and a leaf green for the one
+ * thing to press: the look of a small music toy, not of a test bench. The
+ * pictures show on a dark screen in both themes, like a handheld's display.
  */
 :root {
-  --color-bone: #ece7dc;
-  --color-ecru: #e0d8c7;
-  --color-paper: #f5f1e8;
-  --color-concrete: #b4b1a9;
-  --color-steel: #85847f;
-  --color-ink: #141412;
-  --color-ink-soft: #55524b;
-  --color-slate: #43566b;
-  --color-orange: #b4441a;
+  --color-bone: #efe9dc;
+  --color-ecru: #e3dbc9;
+  --color-paper: #f8f4eb;
+  --color-concrete: #cdc4b0;
+  --color-steel: #8a8474;
+  --color-ink: #2b2a26;
+  --color-ink-soft: #676358;
+  --color-leaf: #4f8a5b;
+  --color-on-leaf: #ffffff;
 
   --color-ground: var(--color-bone);
+  --color-panel: var(--color-ecru);
   --color-surface: var(--color-paper);
   --color-text: var(--color-ink);
   --color-text-muted: var(--color-ink-soft);
-  --color-accent: var(--color-slate);
-  --color-signal: var(--color-orange);
-  --color-on-signal: #ffffff;
-  --color-rule: rgb(20 20 18 / 0.28);
+  --color-accent: var(--color-leaf);
+  --color-signal: var(--color-leaf);
+  --color-on-signal: var(--color-on-leaf);
+  --color-rule: var(--color-concrete);
   --color-rule-strong: var(--color-ink);
 
-  --font-text: 'Hanken Grotesk Variable', 'Helvetica Neue', Helvetica, Arial, sans-serif;
-  --font-display: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  /* Where pictures show, and what they are drawn in. */
+  --color-screen: #2b2a26;
+  --color-screen-ink: #efe9dc;
+  --color-slate: #6fb07c;
+
+  /* One colour per instrument of a pixel tune. */
+  --color-keys: #4f8a5b;
+  --color-bells: #d9a326;
+  --color-bass: #3f7fa6;
+  --color-drums: #c2553d;
+
+  --font-text: 'Rubik Variable', system-ui, -apple-system, 'Helvetica Neue', sans-serif;
+  --font-display: 'Pixelify Sans', ui-monospace, monospace;
 
   --text-xs: 0.75rem;
   --text-sm: 0.875rem;
   --text-md: 1rem;
   --text-lg: 1.25rem;
-  --text-xl: 2rem;
-  --text-numeral: clamp(2.5rem, 6vw, 3.5rem);
-  --text-wordmark: clamp(3.5rem, 14vw, 9rem);
+  --text-xl: 1.75rem;
 
   --space-1: 0.25rem;
   --space-2: 0.5rem;
@@ -46,46 +55,35 @@
   --space-16: 4rem;
 
   --rule: 1px;
-  --page-width: 90rem;
-  --page-gutter: clamp(1rem, 4vw, 3rem);
+  --radius-card: 1.5rem;
+  --radius-control: 0.875rem;
+  --radius-pill: 999px;
+  --page-width: 78rem;
+  --page-gutter: clamp(1rem, 4vw, 2.5rem);
   --rail-width: 20rem;
-
-  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.08 0 0 0 0 0.08 0 0 0 0 0.07 0 0 0 0.5 0'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)'/%3E%3C/svg%3E");
-  --grain-opacity: 0.22;
-  --grain-blend: multiply;
-  --grain-filter: none;
-  --glow: none;
 
   color-scheme: light;
 }
 
-/*
- * Dark theme: the lab at night. A blue-black ground like the screen of a
- * spectrum analyser, the writing in a cool phosphor white, slate turned up so
- * it glows, and the burnt orange still the one warm thing on the page. Paper
- * grain gives way to faint scanlines. Only the raw colours swap; every role
- * above keeps pointing at the same name, and the spectrograms, which paint
- * with paper and ink, follow the page.
- */
+/* Night: the same toy with the lights off. A deep green-black ground, the writing in warm paper. */
 :root[data-theme='dark'] {
-  --color-bone: #0b0e12;
-  --color-ecru: #10141a;
-  --color-paper: #080a0d;
-  --color-concrete: #35404c;
-  --color-steel: #7a8796;
-  --color-ink: #dcebf7;
-  --color-ink-soft: #8c9bab;
-  --color-slate: #6fa8dc;
-  --color-orange: #ff7a3c;
-  --color-on-signal: #0b0e12;
+  --color-bone: #1b1a18;
+  --color-ecru: #282623;
+  --color-paper: #242320;
+  --color-concrete: #413e38;
+  --color-steel: #8f8a7c;
+  --color-ink: #ebe5d6;
+  --color-ink-soft: #a7a293;
+  --color-leaf: #6fb07c;
+  --color-on-leaf: #14180f;
 
-  --color-rule: rgb(150 185 220 / 0.2);
+  --color-screen: #121110;
+  --color-screen-ink: #ebe5d6;
 
-  --grain: repeating-linear-gradient(to bottom, rgb(150 190 230 / 0.07) 0 1px, transparent 1px 3px);
-  --grain-opacity: 1;
-  --grain-blend: normal;
-  --grain-filter: none;
-  --glow: 0 0 28px rgb(111 168 220 / 0.45);
+  --color-keys: #6fb07c;
+  --color-bells: #e8bb4a;
+  --color-bass: #63a7cf;
+  --color-drums: #de7459;
 
   color-scheme: dark;
 }
