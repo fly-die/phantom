@@ -17,26 +17,19 @@ export function mountDecode(host: HTMLElement): { setVisible: (visible: boolean)
   const look: WaterfallLook = { floor: -96, ceiling: -12, scale: 'log', colormap: 'ink', ...palette() };
 
   const canvas = el('canvas', { class: 'waterfall__canvas', role: 'img', 'aria-label': 'Live spectrogram' });
-  const message = el('p', { class: 'waterfall__message' }, ['Start listening, then play something that was encoded here.']);
+  const message = el('p', { class: 'waterfall__message' }, ['Press Listen, then play a phantom sound nearby.']);
   const frequencyAxis = el('div', { class: 'axis axis--frequency', 'aria-hidden': 'true' });
   const timeAxis = el('div', { class: 'axis axis--time', 'aria-hidden': 'true' });
   const dot = el('span', { class: 'status__dot', 'aria-hidden': 'true' });
-  const label = el('span', { class: 'status__label' }, ['Idle']);
+  const label = el('span', { class: 'status__label' }, ['Ready']);
   const stats = el('span', { class: 'status__stats' });
-  const toggle = el('button', { class: 'button button--signal', type: 'button' }, ['Start listening']);
-  const freeze = el('button', { class: 'button button--secondary', type: 'button', 'aria-pressed': 'false' }, ['Freeze']);
-  const exportPng = el('button', { class: 'button button--secondary', type: 'button' }, ['Export PNG']);
+  const toggle = el('button', { class: 'button button--signal', type: 'button' }, ['Listen']);
+  const freeze = el('button', { class: 'button button--secondary', type: 'button', 'aria-pressed': 'false' }, ['Pause']);
+  const exportPng = el('button', { class: 'button button--secondary', type: 'button' }, ['Save picture']);
   const cursor = el('div', { class: 'cursor', hidden: '' }, [el('span', { class: 'cursor__label' })]);
-  const readout = (title: string): { element: HTMLElement; value: HTMLElement } => {
-    const value = el('span', { class: 'readout__value' }, ['–']);
-    return { element: el('div', { class: 'readout' }, [el('span', { class: 'meta' }, [title]), value]), value };
-  };
-  const peak = readout('Peak');
-  const level = readout('Level');
-  const buffer = readout('Frames via');
 
   const fileInput = el('input', { type: 'file', accept: 'audio/*,.wav,.mp3,.m4a,.flac,.ogg', class: 'visually-hidden', id: 'decode-file' });
-  const fileButton = el('label', { class: 'button button--secondary file-button', for: 'decode-file' }, ['Choose audio file']);
+  const fileButton = el('label', { class: 'button button--secondary file-button', for: 'decode-file' }, ['Choose a sound file']);
   const fileName = el('p', { class: 'meta' }, ['WAV, MP3, M4A, FLAC or OGG']);
   const microphoneFields = el('div', { class: 'rail__section' });
   const fileFields = el('div', { class: 'rail__section' }, [fileInput, fileButton, fileName]);
@@ -46,7 +39,7 @@ export function mountDecode(host: HTMLElement): { setVisible: (visible: boolean)
     'Input',
     [
       { value: 'microphone', label: 'Microphone' },
-      { value: 'file', label: 'Audio file' },
+      { value: 'file', label: 'Sound file' },
     ],
     input,
     (value) => {
@@ -62,16 +55,17 @@ export function mountDecode(host: HTMLElement): { setVisible: (visible: boolean)
   );
   fileFields.hidden = true;
   const devices = el('select', { class: 'field__input', id: 'decode-device' }, [el('option', { value: '' }, ['Default microphone'])]);
-  const fftChoices = [1024, 2048, 4096, 8192].map((size) => ({ value: String(size), label: String(size) }));
-  const resolution = el('p', { class: 'meta' });
-  const fftControl = segmented('FFT size', fftChoices, String(DEFAULT_FFT), (value) => {
+  // Bigger pieces of sound show finer pitch, smaller ones keep up with fast pictures.
+  const DETAIL_NAMES = ['Fast', 'Even', 'Fine', 'Finest'];
+  const fftChoices = [1024, 2048, 4096, 8192].map((size, index) => ({ value: String(size), label: DETAIL_NAMES[index]! }));
+  const fftControl = segmented('Detail', fftChoices, String(DEFAULT_FFT), (value) => {
     void engine.setFftSize(Number(value)).then(() => {
       configure();
       schedule();
     });
   });
   const floorControl = range({
-    label: 'Floor',
+    label: 'Quietest shown',
     min: -140,
     max: -40,
     step: 1,
@@ -83,7 +77,7 @@ export function mountDecode(host: HTMLElement): { setVisible: (visible: boolean)
     },
   });
   const ceilingControl = range({
-    label: 'Ceiling',
+    label: 'Loudest shown',
     min: -60,
     max: 0,
     step: 1,
@@ -95,10 +89,10 @@ export function mountDecode(host: HTMLElement): { setVisible: (visible: boolean)
     },
   });
   const scaleControl = segmented(
-    'Frequency axis',
+    'Pitch spacing',
     [
-      { value: 'log', label: 'Log' },
-      { value: 'linear', label: 'Linear' },
+      { value: 'log', label: 'Musical' },
+      { value: 'linear', label: 'Even' },
     ],
     look.scale,
     (value) => {
@@ -110,8 +104,8 @@ export function mountDecode(host: HTMLElement): { setVisible: (visible: boolean)
   const colormapControl = segmented(
     'Colours',
     [
-      { value: 'ink', label: 'Ink' },
-      { value: 'slate', label: 'Slate' },
+      { value: 'ink', label: 'Plain' },
+      { value: 'slate', label: 'Green' },
     ],
     look.colormap,
     (value) => {
@@ -122,12 +116,12 @@ export function mountDecode(host: HTMLElement): { setVisible: (visible: boolean)
 
   microphoneFields.append(
     el('label', { class: 'field' }, [el('span', { class: 'field__label' }, ['Microphone']), devices]),
-    el('p', { class: 'note' }, ['Echo cancellation, noise suppression and automatic gain are off. They would erase the image.']),
+    el('p', { class: 'note' }, ['The noise filters of your browser are off here. They would wipe out the picture.']),
   );
 
   const rail = el('div', { class: 'rail' }, [
     railSection('Listen to', [inputControl.element, microphoneFields, fileFields]),
-    railSection('Detail', [fftControl.element, resolution]),
+    railSection('Detail', [fftControl.element]),
     railSection('Picture', [floorControl.element, ceilingControl.element, scaleControl.element, colormapControl.element]),
   ]);
   const stage = el('div', { class: 'stage' }, [
@@ -136,7 +130,6 @@ export function mountDecode(host: HTMLElement): { setVisible: (visible: boolean)
       el('div', { class: 'button-row' }, [toggle, freeze, exportPng]),
     ]),
     el('div', { class: 'waterfall' }, [frequencyAxis, el('div', { class: 'waterfall__frame' }, [canvas, cursor, message]), timeAxis]),
-    el('div', { class: 'readouts' }, [peak.element, level.element, buffer.element]),
   ]);
   host.append(el('div', { class: 'workbench' }, [rail, stage]));
 
@@ -152,14 +145,12 @@ export function mountDecode(host: HTMLElement): { setVisible: (visible: boolean)
   const engine = new DecodeEngine(DEFAULT_FFT, (frame) => {
     if (!frozen) waterfall?.push(poolBins(frame));
   });
-  buffer.value.textContent = engine.transport === 'shared' ? 'Shared' : 'Messages';
 
   const configure = (): void => {
     if (!waterfall) return;
     waterfall.configure(Math.min(engine.fftSize / 2, MAX_BINS), engine.sampleRate, engine.hop);
     renderFrequencyAxis(frequencyAxis, waterfall.range(look.scale));
     renderTimeAxis(timeAxis, waterfall.columns * waterfall.secondsPerColumn);
-    resolution.textContent = `Hann window, hop ${engine.hop}, ${formatHz(engine.sampleRate / engine.fftSize)} per bin`;
   };
 
   const listDevices = async (): Promise<void> => {
@@ -180,10 +171,7 @@ export function mountDecode(host: HTMLElement): { setVisible: (visible: boolean)
 
   let visible = false;
   let frameRequest = 0;
-  let fpsFrames = 0;
-  let fpsSince = performance.now();
-  let fps = 0;
-  let dropped = 0;
+  let clockSince = performance.now();
   let startedAt = 0;
   let pointer: { x: number; y: number } | null = null;
 
@@ -192,14 +180,6 @@ export function mountDecode(host: HTMLElement): { setVisible: (visible: boolean)
     return `${String(minutes).padStart(2, '0')}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
   };
 
-  const updateReadouts = (): void => {
-    const frame = waterfall?.latest();
-    if (!waterfall || !frame) return;
-    let loudest = 0;
-    for (let bin = 1; bin < frame.length; bin++) if (frame[bin]! > frame[loudest]!) loudest = bin;
-    peak.value.textContent = formatHz((loudest * waterfall.sampleRate) / 2 / waterfall.bins);
-    level.value.textContent = `${Math.round(frame[loudest]!)} dB`;
-  };
 
   const updateCursor = (): void => {
     if (!waterfall || !pointer) {
@@ -215,18 +195,12 @@ export function mountDecode(host: HTMLElement): { setVisible: (visible: boolean)
   const render = (now: number): void => {
     frameRequest = 0;
     if (!waterfall) return;
-    if (engine.running) dropped += engine.poll().dropped;
+    if (engine.running) engine.poll();
     waterfall.resize();
     waterfall.draw(look);
-    fpsFrames++;
-    if (now - fpsSince >= 1000) {
-      fps = Math.round((fpsFrames * 1000) / (now - fpsSince));
-      fpsFrames = 0;
-      fpsSince = now;
-      if (engine.running) {
-        stats.textContent = `${fps} fps · ${dropped} dropped · ${clock((now - startedAt) / 1000)} running`;
-        if (!frozen) updateReadouts();
-      }
+    if (now - clockSince >= 1000) {
+      clockSince = now;
+      if (engine.running) stats.textContent = clock((now - startedAt) / 1000);
     }
     updateCursor();
     if (visible && engine.running) frameRequest = requestAnimationFrame(render);
@@ -237,7 +211,7 @@ export function mountDecode(host: HTMLElement): { setVisible: (visible: boolean)
 
   const updateToggle = (): void => {
     const live = engine.running;
-    toggle.textContent = live ? 'Stop' : input === 'microphone' ? 'Start listening' : 'Play file';
+    toggle.textContent = live ? 'Stop' : input === 'microphone' ? 'Listen' : 'Play file';
     toggle.classList.toggle('button--signal', !live);
     toggle.disabled = !live && input === 'file' && !file;
   };
@@ -247,10 +221,7 @@ export function mountDecode(host: HTMLElement): { setVisible: (visible: boolean)
     label.textContent = text;
     message.hidden = live;
     if (!live) stats.textContent = '';
-    if (live) {
-      startedAt = performance.now();
-      dropped = 0;
-    }
+    if (live) startedAt = performance.now();
     updateToggle();
   };
 
@@ -315,7 +286,7 @@ export function mountDecode(host: HTMLElement): { setVisible: (visible: boolean)
   freeze.addEventListener('click', () => {
     frozen = !frozen;
     freeze.setAttribute('aria-pressed', String(frozen));
-    freeze.textContent = frozen ? 'Resume' : 'Freeze';
+    freeze.textContent = frozen ? 'Resume' : 'Pause';
     schedule();
   });
 
