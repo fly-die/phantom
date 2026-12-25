@@ -16,36 +16,27 @@ function viewFromHash(): View {
   return location.hash === '#decode' ? 'decode' : 'encode';
 }
 
-/** Page frame: header with the way back to the portfolio and the theme switch, the two views, footer. */
+/** Page frame: the name, the switch between the two directions, the links and theme switch, then the views. */
 export function mountShell(root: HTMLElement, settings: Settings): Shell {
-  const encode = el('section', { class: 'view', id: 'encode', 'aria-label': 'Encode' });
-  const decode = el('section', { class: 'view', id: 'decode', 'aria-label': 'Decode' });
+  const encode = el('section', { class: 'view', id: 'encode', 'aria-label': 'Picture to sound' });
+  const decode = el('section', { class: 'view', id: 'decode', 'aria-label': 'Sound to picture' });
   const tabs = {
-    encode: el('a', { class: 'tabs__tab', href: '#encode' }, [el('span', { class: 'tabs__numeral' }, ['01']), 'Encode']),
-    decode: el('a', { class: 'tabs__tab', href: '#decode' }, [el('span', { class: 'tabs__numeral' }, ['02']), 'Decode']),
+    encode: el('a', { class: 'tabs__tab', href: '#encode' }, ['Picture to sound']),
+    decode: el('a', { class: 'tabs__tab', href: '#decode' }, ['Sound to picture']),
   };
-  const bar = el('div', { class: 'page__bar' }, [
-    el('a', { class: 'page__home', href: 'https://flynndiener.ch' }, ['flynndiener.ch']),
-    el('span', { class: 'page__meta' }, ['Image to sound to image']),
-    themeToggle(settings),
+  const bar = el('header', { class: 'page__bar' }, [
+    el('h1', { class: 'wordmark' }, ['phantom']),
+    el('nav', { class: 'tabs', 'aria-label': 'Direction' }, [tabs.encode, tabs.decode]),
+    el('div', { class: 'page__links' }, [
+      el('a', { href: 'https://flynndiener.ch' }, ['flynndiener.ch']),
+      el('a', { href: 'https://github.com/fly-die/phantom' }, ['Source']),
+      themeToggle(settings),
+    ]),
   ]);
-
   root.append(
-    el('header', { class: 'page__header' }, [
-      bar,
-      el('div', { class: 'page__title' }, [
-        el('h1', { class: 'wordmark' }, ['phantom']),
-        el('nav', { class: 'tabs', 'aria-label': 'Mode' }, [tabs.encode, tabs.decode]),
-      ]),
-      el('p', { class: 'page__intro' }, [
-        'Paint a picture into sound. Play it, and a spectrogram shows the picture again.',
-      ]),
-    ]),
+    bar,
     el('main', { class: 'page__main' }, [encode, decode]),
-    el('footer', { class: 'page__footer' }, [
-      el('span', {}, ['Nothing is uploaded.']),
-      el('a', { href: 'https://github.com/fly-die/phantom' }, ['Source on GitHub']),
-    ]),
+    el('footer', { class: 'page__footer' }, ['Nothing is uploaded. Pictures and sounds stay on this device.']),
   );
 
   const listeners: ((view: View) => void)[] = [];

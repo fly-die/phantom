@@ -12,10 +12,10 @@ export function el<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
-/** A lettered group of controls in the left rail. */
-export function railSection(letter: string, title: string, children: Node[]): HTMLElement {
+/** A titled group of controls in the left rail. */
+export function railSection(title: string, children: Node[]): HTMLElement {
   return el('section', { class: 'rail__section' }, [
-    el('h2', { class: 'rail__title' }, [`${letter} / ${title}`]),
+    el('h2', { class: 'rail__title' }, [title]),
     ...children,
   ]);
 }

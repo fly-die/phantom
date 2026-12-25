@@ -1,9 +1,8 @@
 import './view.css';
-import { renderFrequencyAxis } from '../decode/axis';
 import type { Layout, Picture } from '../dsp/picture';
 import { formatHz, type AxisScale, type FrequencyRange } from '../dsp/scale';
 import { encodeWav } from '../dsp/wav';
-import { download, el, railSection, range, segmented } from '../ui/dom';
+import { download, el, range, segmented } from '../ui/dom';
 import { Drawing, type Tool } from './draw';
 import { paintPicture } from './paint';
 import { drawQrCode, drawSketch } from './presets';
@@ -45,32 +44,31 @@ export function mountEncode(host: HTMLElement): void {
   let result: SynthResult | null = null;
   const synth = new Synth();
 
-  const sourceView = el('canvas', { class: 'picture', role: 'img', 'aria-label': 'Source picture after preprocessing' });
-  const resultView = el('canvas', { class: 'picture', role: 'img', 'aria-label': 'Spectrogram of the encoded sound' });
+  const sourceView = el('canvas', { class: 'picture', role: 'img', 'aria-label': 'Your picture' });
+  const resultView = el('canvas', { class: 'picture', role: 'img', 'aria-label': 'The picture as the sound carries it' });
   sourceView.width = resultView.width = SOURCE_WIDTH;
   sourceView.height = resultView.height = SOURCE_HEIGHT;
-  const axis = el('div', { class: 'axis axis--frequency', 'aria-hidden': 'true' });
   const status = el('p', { class: 'encode-status', role: 'status' });
   const player = new Player();
   const playIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z" fill="currentColor"/></svg>';
   const stopIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" fill="currentColor"/></svg>';
   const play = el('button', { class: 'play', type: 'button', 'aria-label': 'Play', disabled: '' });
   play.innerHTML = playIcon;
-  const elapsed = el('span', {}, ['00.0']);
-  const total = el('span', { class: 'timecode__total' }, ['/08.0']);
+  const elapsed = el('span', {}, ['0:00']);
+  const total = el('span', { class: 'timecode__total' }, [' / 0:08']);
   const fill = el('div', { class: 'progress__fill' });
   const playhead = el('div', { class: 'playhead', hidden: '' });
-  const exportWav = el('button', { class: 'button button--signal', type: 'button', disabled: '' }, ['Export WAV']);
-  const exportMeta = el('span', { class: 'meta' }, ['16-bit, 44.1 kHz']);
+  const exportWav = el('button', { class: 'button button--signal', type: 'button', disabled: '' }, ['Save sound']);
+  const exportMeta = el('p', { class: 'meta' }, ['']);
 
   // A / Source
   const textInput = el('input', { class: 'field__input', id: 'encode-text', value: state.text, maxlength: '40', autocomplete: 'off' });
-  const textFields = el('label', { class: 'field' }, [el('span', { class: 'field__label' }, ['Text']), textInput]);
+  const textFields = el('label', { class: 'field' }, [el('span', { class: 'field__label' }, ['What should it say?']), textInput]);
   const imageInput = el('input', { type: 'file', accept: 'image/*', class: 'visually-hidden', id: 'encode-image' });
   const imageName = el('p', { class: 'meta' }, ['PNG, JPEG or WebP']);
   const imageFields = el('div', { class: 'rail__section' }, [
     imageInput,
-    el('label', { class: 'button button--secondary file-button', for: 'encode-image' }, ['Choose image']),
+    el('label', { class: 'button button--secondary file-button', for: 'encode-image' }, ['Choose a photo']),
     imageName,
   ]);
   let image: CanvasImageSource & { width: number; height: number } | null = null;
@@ -103,12 +101,12 @@ export function mountEncode(host: HTMLElement): void {
     toolControl.element,
     brushSize.element,
     el('div', { class: 'button-row' }, [undo, clear]),
-    el('p', { class: 'meta' }, ['Draw on the source picture']),
+    el('p', { class: 'meta' }, ['Draw right on the picture.']),
   ]);
   const sourceControl = segmented<Source>(
-    'Source',
+    'Kind of picture',
     [
-      { value: 'image', label: 'Image' },
+      { value: 'image', label: 'Photo' },
       { value: 'text', label: 'Text' },
       { value: 'draw', label: 'Draw' },
     ],
@@ -133,7 +131,7 @@ export function mountEncode(host: HTMLElement): void {
     },
   });
   const gamma = range({
-    label: 'Gamma',
+    label: 'Brightness',
     min: 0.3,
     max: 3,
     step: 0.05,
@@ -146,7 +144,7 @@ export function mountEncode(host: HTMLElement): void {
   });
   let thresholdLevel = 0.5;
   const threshold = range({
-    label: 'Threshold',
+    label: 'Cut-off',
     min: 0.05,
     max: 0.95,
     step: 0.01,
@@ -174,7 +172,7 @@ export function mountEncode(host: HTMLElement): void {
 
   // C / Mapping
   const duration = range({
-    label: 'Duration',
+    label: 'Length',
     min: 2,
     max: 30,
     step: 0.5,
@@ -194,10 +192,10 @@ export function mountEncode(host: HTMLElement): void {
   const high = frequencyField('encode-high', state.range.max);
   const rangeNote = el('p', { class: 'meta' });
   const scaleControl = segmented<AxisScale>(
-    'Frequency axis',
+    'Pitch spacing',
     [
-      { value: 'log', label: 'Log' },
-      { value: 'linear', label: 'Linear' },
+      { value: 'log', label: 'Musical' },
+      { value: 'linear', label: 'Even' },
     ],
     state.range.scale,
     (value) => {
@@ -218,13 +216,13 @@ export function mountEncode(host: HTMLElement): void {
   };
   low.addEventListener('change', readRange);
   high.addEventListener('change', readRange);
-  const phonePreset = el('button', { class: 'button button--secondary', type: 'button' }, ['Phone speaker']);
+  const phonePreset = el('button', { class: 'button button--secondary', type: 'button' }, ['Fit a phone speaker']);
   phonePreset.title = 'Fits what a phone speaker can play: 1 to 12 kHz, pure black and white, 8 s';
   phonePreset.addEventListener('click', () => applyPhonePreset());
 
   // D / Synthesis
   const iterations = range({
-    label: 'Iterations',
+    label: 'Passes',
     min: 10,
     max: 100,
     step: 5,
@@ -248,23 +246,20 @@ export function mountEncode(host: HTMLElement): void {
   };
   iterations.element.hidden = state.method !== 'griffin-lim';
 
-  const preset = (numeral: string, title: string, detail: string, apply: () => void): HTMLButtonElement => {
-    const button = el('button', { class: 'preset', type: 'button' }, [
-      el('span', { class: 'preset__numeral', 'aria-hidden': 'true' }, [numeral]),
-      el('span', { class: 'preset__title' }, [title]),
-      el('span', { class: 'preset__detail' }, [detail]),
-    ]);
+  const preset = (title: string, detail: string, apply: () => void): HTMLButtonElement => {
+    const button = el('button', { class: 'preset', type: 'button', title: detail }, [title]);
     button.addEventListener('click', apply);
     return button;
   };
-  const presetRow = el('div', { class: 'presets' }, [
-    preset('01', 'Text: TEST', 'The demo. Reads through a phone speaker.', () => {
+  const starters = el('div', { class: 'starters' }, [
+    el('span', { class: 'meta' }, ['Try']),
+    preset('TEST', 'The demo. It survives a phone speaker.', () => {
       state.text = 'TEST';
       textInput.value = 'TEST';
       setSource('text');
       applyPhonePreset();
     }),
-    preset('02', 'QR code', 'Scans from the decoded picture.', () => {
+    preset('QR code', 'Scans from the revealed picture.', () => {
       const canvas = sourceCanvas();
       drawQrCode(canvas, 'https://phantom.flynndiener.ch');
       image = canvas;
@@ -275,74 +270,76 @@ export function mountEncode(host: HTMLElement): void {
       setThreshold(0.5);
       setSource('image');
     }),
-    preset('03', 'Line drawing', 'An original sketch you can draw over.', () => {
+    preset('Sketch', 'A drawing you can draw over.', () => {
       drawing.clear();
       drawSketch(drawing.canvas);
       setThreshold(0.5);
       setSource('draw');
     }),
-    preset('04', 'Your photo', 'Any image, softened to a few greys.', () => {
+    preset('Your photo', 'Any photo, softened to a few greys.', () => {
       setSource('image');
       setThreshold(null);
       imageInput.click();
     }),
   ]);
 
-  const rail = el('div', { class: 'rail' }, [
-    railSection('A', 'Source', [sourceControl.element, textFields, imageFields, drawFields]),
-    railSection('B', 'Preprocess', [
-      contrast.element,
-      gamma.element,
-      el('label', { class: 'field field--inline' }, [thresholdOn, 'Pure black and white']),
-      threshold.element,
-      el('label', { class: 'field field--inline' }, [invert, 'Invert']),
-    ]),
-    railSection('C', 'Mapping', [
-      duration.element,
-      el('div', { class: 'field-row' }, [
-        el('label', { class: 'field' }, [el('span', { class: 'field__label' }, ['Low, Hz']), low]),
-        el('label', { class: 'field' }, [el('span', { class: 'field__label' }, ['High, Hz']), high]),
-      ]),
-      rangeNote,
-      scaleControl.element,
-      phonePreset,
-    ]),
-    railSection('D', 'Synthesis', [
-      el('div', { class: 'choices', role: 'radiogroup', 'aria-label': 'Synthesis' }, [
-        methodChoice('additive', 'Additive sine bank', 'Clean and crisp. One sine per row.'),
-        methodChoice('griffin-lim', 'Griffin-Lim', 'More natural sound, a little noisier.'),
-      ]),
-      iterations.element,
-    ]),
+  const pane = (step: string, title: string, children: Node[]): HTMLElement => {
+    const head = el('div', { class: 'pane__head' }, [
+      el('h2', { class: 'pane__title' }, [el('span', { class: 'pane__step', 'aria-hidden': 'true' }, [step]), title]),
+    ]);
+    return el('section', { class: 'pane', 'aria-label': title }, [head, ...children]);
+  };
+  const group = (title: string, children: Node[]): HTMLElement =>
+    el('div', { class: 'finetune__group' }, [el('h3', { class: 'finetune__title' }, [title]), ...children]);
+  const picturePane = pane('1', 'Picture', [
+    sourceControl.element,
+    el('div', { class: 'screen' }, [sourceView]),
+    textFields,
+    imageFields,
+    drawFields,
   ]);
-
-  const stage = el('div', { class: 'stage' }, [
-    el('div', { class: 'compare' }, [
-      el('figure', { class: 'panel' }, [
-        el('figcaption', { class: 'panel__head' }, [
-          el('h2', { class: 'panel__title' }, [el('span', { class: 'panel__numeral' }, ['01']), 'Source']),
-          el('span', { class: 'meta' }, [`${SOURCE_WIDTH} × ${SOURCE_HEIGHT} px`]),
-        ]),
-        el('div', { class: 'plot' }, [el('div', { class: 'plot__frame' }, [sourceView])]),
-      ]),
-      el('figure', { class: 'panel' }, [
-        el('figcaption', { class: 'panel__head' }, [
-          el('h2', { class: 'panel__title' }, [el('span', { class: 'panel__numeral' }, ['02']), 'Spectrogram']),
-          el('span', { class: 'meta' }, ['FFT 2048, Hann, 75% overlap']),
-        ]),
-        el('div', { class: 'plot' }, [axis, el('div', { class: 'plot__frame' }, [resultView, playhead])]),
-      ]),
-    ]),
+  const soundPane = pane('2', 'Sound', [
+    el('div', { class: 'screen' }, [resultView, playhead]),
     el('div', { class: 'transport' }, [
       play,
       el('div', { class: 'timecode', 'aria-label': 'Playback position' }, [elapsed, total]),
       el('div', { class: 'progress', 'aria-hidden': 'true' }, [fill]),
-      el('div', { class: 'export' }, [exportWav, exportMeta]),
+      exportWav,
     ]),
     status,
-    el('section', { class: 'rail__section', 'aria-label': 'Presets' }, [el('h2', { class: 'rail__title' }, ['Presets']), presetRow]),
+    exportMeta,
   ]);
-  host.append(el('div', { class: 'workbench' }, [rail, stage]));
+  // Everything a first visit does not need, folded away.
+  const finetune = el('details', { class: 'finetune' }, [
+    el('summary', {}, ['Fine-tune']),
+    el('div', { class: 'finetune__body' }, [
+      group('Picture', [
+        contrast.element,
+        gamma.element,
+        el('label', { class: 'field field--inline' }, [thresholdOn, 'Only black and white']),
+        threshold.element,
+        el('label', { class: 'field field--inline' }, [invert, 'Invert']),
+      ]),
+      group('Sound', [
+        duration.element,
+        el('div', { class: 'choices', role: 'radiogroup', 'aria-label': 'Sound' }, [
+          methodChoice('additive', 'Clean', 'Crisp and exact.'),
+          methodChoice('griffin-lim', 'Natural', 'Softer and a little noisier. Takes longer.'),
+        ]),
+        iterations.element,
+      ]),
+      group('Pitch', [
+        phonePreset,
+        el('div', { class: 'field-row' }, [
+          el('label', { class: 'field' }, [el('span', { class: 'field__label' }, ['Lowest, Hz']), low]),
+          el('label', { class: 'field' }, [el('span', { class: 'field__label' }, ['Highest, Hz']), high]),
+        ]),
+        rangeNote,
+        scaleControl.element,
+      ]),
+    ]),
+  ]);
+  host.append(el('div', { class: 'converter' }, [picturePane, soundPane]), starters, finetune);
 
   const showSourceFields = (): void => {
     textFields.hidden = state.source !== 'text';
@@ -362,7 +359,7 @@ export function mountEncode(host: HTMLElement): void {
     if (!processed) return;
     const layout: Layout = { range: { ...state.range }, duration: state.duration, sampleRate: SAMPLE_RATE };
     const picture: Picture = { ...processed, amplitudes: processed.amplitudes.slice() };
-    status.textContent = 'Encoding';
+    status.textContent = 'Making the sound';
     try {
       result = await synth.run(
         {
@@ -374,30 +371,29 @@ export function mountEncode(host: HTMLElement): void {
           previewHeight: SOURCE_HEIGHT,
         },
         (value) => {
-          status.textContent = `Encoding ${Math.round(value * 100)}%`;
+          status.textContent = `Making the sound, ${Math.round(value * 100)}%`;
         },
       );
       paintPicture(resultView, result.preview);
       stopPlayback();
       play.disabled = false;
       exportWav.disabled = false;
-      total.textContent = `/${seconds(state.duration)}`;
-      exportMeta.textContent = `16-bit, 44.1 kHz, ${(result.samples.length * 2 / 1_000_000).toFixed(1)} MB`;
-      const how = state.method === 'griffin-lim' ? `Griffin-Lim, ${state.iterations} iterations` : 'additive';
-      status.textContent = `${state.duration.toFixed(1)} s of sound, ${how}, made in ${result.seconds.toFixed(1)} s`;
+      total.textContent = ` / ${clock(state.duration)}`;
+      exportMeta.textContent = `Saves as a WAV file, ${(result.samples.length * 2 / 1_000_000).toFixed(1)} MB.`;
+      status.textContent = 'Ready to play.';
     } catch (error) {
       if (error instanceof Superseded) return;
-      status.textContent = `Could not encode: ${error instanceof Error ? error.message : String(error)}`;
+      status.textContent = `That did not work: ${error instanceof Error ? error.message : String(error)}`;
     }
   };
 
-  const seconds = (value: number): string => value.toFixed(1).padStart(4, '0');
+  const clock = (value: number): string => `${Math.floor(value / 60)}:${String(Math.floor(value % 60)).padStart(2, '0')}`;
 
   let frame = 0;
   const showPosition = (): void => {
     const position = player.position;
     const fraction = position === null ? 0 : position / state.duration;
-    elapsed.textContent = seconds(position ?? 0);
+    elapsed.textContent = clock(position ?? 0);
     fill.style.width = `${fraction * 100}%`;
     playhead.hidden = position === null;
     playhead.style.left = `${fraction * 100}%`;
@@ -489,8 +485,7 @@ export function mountEncode(host: HTMLElement): void {
   const refreshMapping = (): void => {
     low.value = String(state.range.min);
     high.value = String(state.range.max);
-    rangeNote.textContent = `${formatHz(state.range.min)} to ${formatHz(state.range.max)}, top row highest`;
-    renderFrequencyAxis(axis, state.range);
+    rangeNote.textContent = `${formatHz(state.range.min)} to ${formatHz(state.range.max)}. The top of the picture is the highest.`;
     scheduleSynth();
   };
 

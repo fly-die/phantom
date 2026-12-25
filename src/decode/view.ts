@@ -9,7 +9,7 @@ import { MAX_BINS, poolBins, Waterfall, type WaterfallLook } from './waterfall';
 const DEFAULT_FFT = 4096;
 
 function palette(): Pick<WaterfallLook, 'paper' | 'ink' | 'slate'> {
-  return { paper: readRgb('--color-paper'), ink: readRgb('--color-ink'), slate: readRgb('--color-slate') };
+  return { paper: readRgb('--color-screen'), ink: readRgb('--color-screen-ink'), slate: readRgb('--color-slate') };
 }
 
 /** Decode view: microphone in, live waterfall out. */
@@ -126,9 +126,9 @@ export function mountDecode(host: HTMLElement): { setVisible: (visible: boolean)
   );
 
   const rail = el('div', { class: 'rail' }, [
-    railSection('A', 'Input', [inputControl.element, microphoneFields, fileFields]),
-    railSection('B', 'FFT size', [fftControl.element, resolution]),
-    railSection('C', 'Display', [floorControl.element, ceilingControl.element, scaleControl.element, colormapControl.element]),
+    railSection('Listen to', [inputControl.element, microphoneFields, fileFields]),
+    railSection('Detail', [fftControl.element, resolution]),
+    railSection('Picture', [floorControl.element, ceilingControl.element, scaleControl.element, colormapControl.element]),
   ]);
   const stage = el('div', { class: 'stage' }, [
     el('div', { class: 'status' }, [
