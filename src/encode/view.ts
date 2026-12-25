@@ -11,8 +11,14 @@ import { DEFAULT_PREPROCESS, preprocess, type Preprocess } from './preprocess';
 import { clearToPaper, drawImage, drawText, pictureFromCanvas, SOURCE_HEIGHT, SOURCE_WIDTH, sourceCanvas } from './source';
 import { Superseded, Synth } from './synth';
 import type { Method, SynthResult } from './synth-types';
+import { paintTune } from '../tune/paint';
+import { renderTune, tuneFromPicture, type Mood } from '../tune/tune';
 
 type Source = 'text' | 'image' | 'draw';
+/** How the picture is turned into sound: hidden in it, or played as a little loop. */
+type SoundStyle = 'hidden' | 'lofi';
+// A lofi tune plays the picture through twice.
+const TUNE_LOOPS = 2;
 
 const SAMPLE_RATE = 44_100;
 
@@ -24,6 +30,8 @@ interface EncodeState {
   duration: number;
   method: Method;
   iterations: number;
+  style: SoundStyle;
+  tune: { bpm: number; mood: Mood; beat: boolean; crackle: boolean };
 }
 
 /** Encode view: a picture in, a sound whose spectrogram shows the picture out. */
@@ -36,6 +44,8 @@ export function mountEncode(host: HTMLElement): void {
     duration: 8,
     method: 'additive',
     iterations: 50,
+    style: 'hidden',
+    tune: { bpm: 84, mood: 'sunny', beat: true, crackle: true },
   };
 
   const source = sourceCanvas();
@@ -43,6 +53,8 @@ export function mountEncode(host: HTMLElement): void {
   let processed: Picture | null = null;
   let result: SynthResult | null = null;
   const synth = new Synth();
+  let tuneCells: Uint8Array | null = null;
+  let soundSeconds = state.duration;
 
   const sourceView = el('canvas', { class: 'picture', role: 'img', 'aria-label': 'Your picture' });
   const resultView = el('canvas', { class: 'picture', role: 'img', 'aria-label': 'The picture as the sound carries it' });
@@ -283,6 +295,54 @@ export function mountEncode(host: HTMLElement): void {
     }),
   ]);
 
+  const styleNote = el('p', { class: 'meta' });
+  const styleControl = segmented<SoundStyle>(
+    'How it sounds',
+    [
+      { value: 'hidden', label: 'Hidden picture' },
+      { value: 'lofi', label: 'Lofi tune' },
+    ],
+    state.style,
+    (value) => {
+      state.style = value;
+      showStyleFields();
+      void runSynth();
+    },
+  );
+  const speed = range({
+    label: 'Speed',
+    min: 60,
+    max: 116,
+    step: 2,
+    value: state.tune.bpm,
+    format: (value) => `${value} bpm`,
+    onInput: (value) => {
+      state.tune.bpm = value;
+      scheduleSynth();
+    },
+  });
+  const moodControl = segmented<Mood>(
+    'Mood',
+    [
+      { value: 'sunny', label: 'Sunny' },
+      { value: 'dusk', label: 'Dusk' },
+      { value: 'dreamy', label: 'Dreamy' },
+    ],
+    state.tune.mood,
+    (value) => {
+      state.tune.mood = value;
+      scheduleSynth();
+    },
+  );
+  const tuneSwitch = (label: string, key: 'beat' | 'crackle'): HTMLElement => {
+    const input = el('input', { type: 'checkbox' });
+    input.checked = state.tune[key];
+    input.addEventListener('change', () => {
+      state.tune[key] = input.checked;
+      scheduleSynth();
+    });
+    return el('label', { class: 'field field--inline' }, [input, label]);
+  };
   const pane = (step: string, title: string, children: Node[]): HTMLElement => {
     const head = el('div', { class: 'pane__head' }, [
       el('h2', { class: 'pane__title' }, [el('span', { class: 'pane__step', 'aria-hidden': 'true' }, [step]), title]),
@@ -299,6 +359,7 @@ export function mountEncode(host: HTMLElement): void {
     drawFields,
   ]);
   const soundPane = pane('2', 'Sound', [
+    styleControl.element,
     el('div', { class: 'screen' }, [resultView, playhead]),
     el('div', { class: 'transport' }, [
       play,
@@ -307,7 +368,31 @@ export function mountEncode(host: HTMLElement): void {
       exportWav,
     ]),
     status,
+    styleNote,
     exportMeta,
+  ]);
+  const hiddenGroup = group('Sound', [
+    duration.element,
+    el('div', { class: 'choices', role: 'radiogroup', 'aria-label': 'Sound' }, [
+      methodChoice('additive', 'Clean', 'Crisp and exact.'),
+      methodChoice('griffin-lim', 'Natural', 'Softer and a little noisier. Takes longer.'),
+    ]),
+    iterations.element,
+  ]);
+  const pitchGroup = group('Pitch', [
+    phonePreset,
+    el('div', { class: 'field-row' }, [
+      el('label', { class: 'field' }, [el('span', { class: 'field__label' }, ['Lowest, Hz']), low]),
+      el('label', { class: 'field' }, [el('span', { class: 'field__label' }, ['Highest, Hz']), high]),
+    ]),
+    rangeNote,
+    scaleControl.element,
+  ]);
+  const tuneGroup = group('Tune', [
+    speed.element,
+    moodControl.element,
+    tuneSwitch('Soft beat', 'beat'),
+    tuneSwitch('Vinyl crackle', 'crackle'),
   ]);
   // Everything a first visit does not need, folded away.
   const finetune = el('details', { class: 'finetune' }, [
@@ -320,26 +405,23 @@ export function mountEncode(host: HTMLElement): void {
         threshold.element,
         el('label', { class: 'field field--inline' }, [invert, 'Invert']),
       ]),
-      group('Sound', [
-        duration.element,
-        el('div', { class: 'choices', role: 'radiogroup', 'aria-label': 'Sound' }, [
-          methodChoice('additive', 'Clean', 'Crisp and exact.'),
-          methodChoice('griffin-lim', 'Natural', 'Softer and a little noisier. Takes longer.'),
-        ]),
-        iterations.element,
-      ]),
-      group('Pitch', [
-        phonePreset,
-        el('div', { class: 'field-row' }, [
-          el('label', { class: 'field' }, [el('span', { class: 'field__label' }, ['Lowest, Hz']), low]),
-          el('label', { class: 'field' }, [el('span', { class: 'field__label' }, ['Highest, Hz']), high]),
-        ]),
-        rangeNote,
-        scaleControl.element,
-      ]),
+      hiddenGroup,
+      pitchGroup,
+      tuneGroup,
     ]),
   ]);
   host.append(el('div', { class: 'converter' }, [picturePane, soundPane]), starters, finetune);
+  // Each way of sounding has its own knobs; the other ones stay out of the way.
+  const showStyleFields = (): void => {
+    const lofi = state.style === 'lofi';
+    hiddenGroup.hidden = pitchGroup.hidden = lofi;
+    tuneGroup.hidden = !lofi;
+    resultView.setAttribute('aria-label', lofi ? 'The picture as squares, one colour per instrument' : 'The picture as the sound carries it');
+    styleNote.textContent = lofi
+      ? 'Left to right is time. The top rows ring as bells, the bottom rows hum as bass.'
+      : 'Play it into Sound to picture, on this or another device, and the picture comes back.';
+  };
+  showStyleFields();
 
   const showSourceFields = (): void => {
     textFields.hidden = state.source !== 'text';
@@ -357,11 +439,22 @@ export function mountEncode(host: HTMLElement): void {
 
   const runSynth = async (): Promise<void> => {
     if (!processed) return;
+    if (state.style === 'lofi') {
+      tuneCells = tuneFromPicture(processed);
+      result = {
+        samples: renderTune(tuneCells, { ...state.tune, loops: TUNE_LOOPS, sampleRate: SAMPLE_RATE }),
+        preview: processed,
+        seconds: 0,
+      };
+      paintTune(resultView, tuneCells);
+      showResult(result.samples.length / SAMPLE_RATE);
+      return;
+    }
     const layout: Layout = { range: { ...state.range }, duration: state.duration, sampleRate: SAMPLE_RATE };
     const picture: Picture = { ...processed, amplitudes: processed.amplitudes.slice() };
     status.textContent = 'Making the sound';
     try {
-      result = await synth.run(
+      const made = await synth.run(
         {
           method: state.method,
           picture,
@@ -374,25 +467,33 @@ export function mountEncode(host: HTMLElement): void {
           status.textContent = `Making the sound, ${Math.round(value * 100)}%`;
         },
       );
+      // The style may have changed while this was being made.
+      if (state.style !== 'hidden') return;
+      result = made;
       paintPicture(resultView, result.preview);
-      stopPlayback();
-      play.disabled = false;
-      exportWav.disabled = false;
-      total.textContent = ` / ${clock(state.duration)}`;
-      exportMeta.textContent = `Saves as a WAV file, ${(result.samples.length * 2 / 1_000_000).toFixed(1)} MB.`;
-      status.textContent = 'Ready to play.';
+      showResult(state.duration);
     } catch (error) {
       if (error instanceof Superseded) return;
       status.textContent = `That did not work: ${error instanceof Error ? error.message : String(error)}`;
     }
   };
 
+  const showResult = (seconds: number): void => {
+    if (!result) return;
+    soundSeconds = seconds;
+    stopPlayback();
+    play.disabled = false;
+    exportWav.disabled = false;
+    total.textContent = ` / ${clock(seconds)}`;
+    exportMeta.textContent = `Saves as a WAV file, ${(result.samples.length * 2 / 1_000_000).toFixed(1)} MB.`;
+    status.textContent = 'Ready to play.';
+  };
   const clock = (value: number): string => `${Math.floor(value / 60)}:${String(Math.floor(value % 60)).padStart(2, '0')}`;
 
   let frame = 0;
   const showPosition = (): void => {
     const position = player.position;
-    const fraction = position === null ? 0 : position / state.duration;
+    const fraction = position === null ? 0 : position / soundSeconds;
     elapsed.textContent = clock(position ?? 0);
     fill.style.width = `${fraction * 100}%`;
     playhead.hidden = position === null;
@@ -402,6 +503,7 @@ export function mountEncode(host: HTMLElement): void {
 
   const stopPlayback = (): void => {
     player.stop();
+    if (status.textContent === 'Playing.') status.textContent = 'Ready to play.';
     play.innerHTML = playIcon;
     play.setAttribute('aria-label', 'Play');
     cancelAnimationFrame(frame);
@@ -417,6 +519,7 @@ export function mountEncode(host: HTMLElement): void {
     await player.play(result.samples, SAMPLE_RATE, stopPlayback);
     play.innerHTML = stopIcon;
     play.setAttribute('aria-label', 'Stop');
+    status.textContent = 'Playing.';
     showPosition();
   });
 
@@ -424,7 +527,7 @@ export function mountEncode(host: HTMLElement): void {
     if (!result) return;
     const name = (state.source === 'text' ? state.text.trim() : 'image') || 'phantom';
     const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'phantom';
-    download(new Blob([encodeWav(result.samples, SAMPLE_RATE)], { type: 'audio/wav' }), `phantom-${slug}.wav`);
+    download(new Blob([encodeWav(result.samples, SAMPLE_RATE)], { type: 'audio/wav' }), `phantom-${slug}${state.style === 'lofi' ? '-lofi' : ''}.wav`);
   });
 
   const refreshProcessed = (): void => {
@@ -527,7 +630,8 @@ export function mountEncode(host: HTMLElement): void {
   refreshMapping();
   new MutationObserver(() => {
     if (processed) paintPicture(sourceView, processed);
-    if (result) paintPicture(resultView, result.preview);
+    if (state.style === 'lofi' && tuneCells) paintTune(resultView, tuneCells);
+    else if (result) paintPicture(resultView, result.preview);
   }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
   void refreshSource();
